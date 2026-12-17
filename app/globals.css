@@ -1,0 +1,91 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --bg-obsidian: #0a0a0b;
+  --bg-charcoal: #141416;
+  --bg-paper: #f3efe6;
+  --ink-warm: #f4f1ea;
+  --ink-dark: #0e0e10;
+  --ink-muted: #8e8c86;
+  --accent-vermilion: #e63b2e;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg-obsidian);
+    color: var(--ink-warm);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    background-color: var(--bg-obsidian);
+    color: var(--ink-warm);
+    overflow-x: hidden;
+  }
+}
+
+.font-bitmap {
+  font-family: var(--font-bitmap), monospace;
+}
+
+.font-script-sacramento {
+  font-family: var(--font-script-sacramento), cursive;
+}
+
+.font-script-allura {
+  font-family: var(--font-script-allura), cursive;
+}
+
+.font-script-parisienne {
+  font-family: var(--font-script-parisienne), cursive;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 26s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}
+
+/* Subtle Japanese zine halftone / paper grain pattern using pure CSS gradients */
+.zine-grain {
+  background-image: radial-gradient(rgba(244, 241, 234, 0.06) 1px, transparent 0);
+  background-size: 16px 16px;
+}
+
+.zine-grain-light {
+  background-image: radial-gradient(rgba(14, 14, 16, 0.06) 1px, transparent 0);
+  background-size: 16px 16px;
+}
