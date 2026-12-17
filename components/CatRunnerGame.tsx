@@ -1,0 +1,680 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { RotateCcw, Play } from 'lucide-react';
+
+type GameStatus = 'idle' | 'playing' | 'gameover';
+
+// 16x12 pixel-art cat sprite matrices (W = warm white, R = vermilion collar/eye, D = ink)
+const CAT_HEAD_AND_TORSO = [
+  '..........W..W..',
+  '..........WWWW..',
+  '.........WWWWWDW',
+  '.........WWWWWWW',
+  'W........WRRRRR.',
+  'WW......WWWWWWW.',
+  '.WW...WWWWWWWW..',
+  '..WWWWWWWWWWWW..',
+  '...WWWWWWWWWW...',
+];
+
+const CAT_LEGS_RUN_A = [
+  '...WW......WW...',
+  '..WW........WW..',
+  '..W..........W..',
+];
+
+const CAT_LEGS_RUN_B = [
+  '....WW....WW....',
+  '.....WW..WW.....',
+  '.....W....W.....',
+];
+
+const CAT_JUMP_SPRITE = [
+  '..........W..W..',
+  '..........WWWW..',
+  '.........WWWWWDW',
+  '.........WWWWWWW',
+  '.W.......WRRRRR.',
+  '.WW.....WWWWWWW.',
+  '.WWW..WWWWWWWW..',
+  '..WWWWWWWWWWWW..',
+  '...WWWWWWWWWW...',
+  '....WWWWWWWW....',
+  '...WW......WW...',
+  '................',
+];
+
+const CAT_HIT_SPRITE = [
+  '..........W..W..',
+  '..........WWWW..',
+  '.........WWWWRWW',
+  '.........WWWWWWW',
+  'W........WRRRRR.',
+  'WW......WWWWWWW.',
+  '.WW...WWWWWWWW..',
+  '..WWWWWWWWWWWW..',
+  '...WWWWWWWWWW...',
+  '...WW......WW...',
+  '..WW........WW..',
+  '..W..........W..',
+];
+
+interface Obstacle {
+  x: number;
+  width: number;
+  height: number;
+  variant: 'single' | 'wide' | 'tall';
+}
+
+interface DustParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  accent: boolean;
+}
+
+const LOGICAL_HEIGHT = 176;
+const GROUND_Y = 144;
+const PIXEL_SIZE = 3;
+const CAT_WIDTH = 16 * PIXEL_SIZE; // 48
+const CAT_HEIGHT = 12 * PIXEL_SIZE; // 36
+const CAT_X = 44;
+
+const JUMP_VELOCITY = -575;
+const GRAVITY = 1750;
+const BASE_SPEED = 275;
+const MAX_SPEED = 540;
+const HIGH_SCORE_KEY = 'aiko_cat_runner_best';
+
+function readStoredBestScore(): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const saved = window.localStorage.getItem(HIGH_SCORE_KEY);
+    const parsed = saved ? Number.parseInt(saved, 10) : 0;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function subscribeStorage(onStoreChange: () => void): () => void {
+  window.addEventListener('storage', onStoreChange);
+  return () => window.removeEventListener('storage', onStoreChange);
+}
+
+function drawCatSprite(
+  ctx: CanvasRenderingContext2D,
+  sprite: string[],
+  x: number,
+  y: number,
+  scaleX = 1,
+  scaleY = 1
+) {
+  ctx.save();
+  ctx.translate(x + CAT_WIDTH / 2, y + CAT_HEIGHT);
+  ctx.scale(scaleX, scaleY);
+  ctx.translate(-CAT_WIDTH / 2, -CAT_HEIGHT);
+
+  for (let row = 0; row < sprite.length; row++) {
+    const line = sprite[row];
+    for (let col = 0; col < line.length; col++) {
+      const ch = line[col];
+      if (ch === '.') continue;
+      ctx.fillStyle =
+        ch === 'W' ? '#F4F1EA' : ch === 'R' ? '#E63B2E' : '#0E0E10';
+      ctx.fillRect(
+        Math.round(col * PIXEL_SIZE),
+        Math.round(row * PIXEL_SIZE),
+        PIXEL_SIZE,
+        PIXEL_SIZE
+      );
+    }
+  }
+  ctx.restore();
+}
+
+export default function CatRunnerGame() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const [status, setStatus] = useState<GameStatus>('idle');
+  const [score, setScore] = useState(0);
+  const [sessionBest, setSessionBest] = useState(0);
+  const storedBestScore = useSyncExternalStore(
+    subscribeStorage,
+    readStoredBestScore,
+    () => 0
+  );
+  const bestScore = Math.max(sessionBest, storedBestScore);
+
+  // Mutable simulation state inside ref for 60fps Canvas loop
+  const simRef = useRef({
+    status: 'idle' as GameStatus,
+    width: 560,
+    catY: GROUND_Y - CAT_HEIGHT,
+    catVy: 0,
+    isGrounded: true,
+    jumpBufferTimer: 0,
+    landingTimer: 0,
+    legTimer: 0,
+    legFrame: 0,
+    speed: BASE_SPEED,
+    distance: 0,
+    score: 0,
+    bestScore: 0,
+    gameOverAt: 0,
+    nextSpawnIn: 240,
+    groundOffset: 0,
+    speedLineOffset: 0,
+    obstacles: [] as Obstacle[],
+    dust: [] as DustParticle[],
+  });
+
+  const persistBestScore = useCallback((nextBest: number) => {
+    try {
+      window.localStorage.setItem(HIGH_SCORE_KEY, String(nextBest));
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const spawnDust = useCallback((x: number, y: number, count: number) => {
+    for (let i = 0; i < count; i++) {
+      simRef.current.dust.push({
+        x: x + Math.random() * 14,
+        y: y - Math.random() * 4,
+        vx: -50 - Math.random() * 90,
+        vy: -25 - Math.random() * 55,
+        life: 0.25 + Math.random() * 0.18,
+        maxLife: 0.43,
+        accent: i === 0,
+      });
+    }
+  }, []);
+
+  const startOrJump = useCallback(() => {
+    const sim = simRef.current;
+    const now = performance.now();
+
+    if (sim.status === 'gameover') {
+      if (now - sim.gameOverAt < 260) return;
+      sim.status = 'playing';
+      sim.catY = GROUND_Y - CAT_HEIGHT;
+      sim.catVy = 0;
+      sim.isGrounded = true;
+      sim.jumpBufferTimer = 0;
+      sim.landingTimer = 0;
+      sim.speed = BASE_SPEED;
+      sim.distance = 0;
+      sim.score = 0;
+      sim.obstacles = [];
+      sim.dust = [];
+      sim.nextSpawnIn = 260;
+      setScore(0);
+      setStatus('playing');
+      return;
+    }
+
+    if (sim.status === 'idle') {
+      sim.status = 'playing';
+      sim.speed = BASE_SPEED;
+      sim.distance = 0;
+      sim.score = 0;
+      sim.obstacles = [];
+      sim.nextSpawnIn = 250;
+      setScore(0);
+      setStatus('playing');
+      // Perform crisp opening jump immediately
+      sim.catVy = JUMP_VELOCITY;
+      sim.isGrounded = false;
+      spawnDust(CAT_X + 10, GROUND_Y, 4);
+      return;
+    }
+
+    // Playing: immediate jump if grounded, otherwise buffer jump slightly
+    if (sim.isGrounded) {
+      sim.catVy = JUMP_VELOCITY;
+      sim.isGrounded = false;
+      sim.jumpBufferTimer = 0;
+      spawnDust(CAT_X + 10, GROUND_Y, 4);
+    } else {
+      sim.jumpBufferTimer = 0.11;
+    }
+  }, [spawnDust]);
+
+  const cutJumpShort = useCallback(() => {
+    const sim = simRef.current;
+    if (sim.status === 'playing' && sim.catVy < -240) {
+      sim.catVy = -240;
+    }
+  }, []);
+
+  // Sync canvas dimensions cleanly with container width & DPR
+  useEffect(() => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    const resize = () => {
+      const width = Math.max(280, Math.floor(container.clientWidth));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      simRef.current.width = width;
+      canvas.width = width * dpr;
+      canvas.height = LOGICAL_HEIGHT * dpr;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+      }
+    };
+
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  // Keyboard bindings (active while playing OR when game container has focus)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' && e.code !== 'ArrowUp' && e.key !== 'w' && e.key !== 'W') {
+        return;
+      }
+      const isFocused =
+        containerRef.current &&
+        (document.activeElement === containerRef.current ||
+          containerRef.current.contains(document.activeElement));
+
+      if (simRef.current.status !== 'playing' && !isFocused) {
+        return;
+      }
+
+      e.preventDefault();
+      if (!e.repeat) {
+        startOrJump();
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        cutJumpShort();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, [startOrJump, cutJumpShort]);
+
+  // Main 60fps Canvas game & editorial render loop
+  useEffect(() => {
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const sim = simRef.current;
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext('2d');
+
+      if (ctx) {
+        const w = sim.width;
+
+        // 1. Update Simulation
+        if (sim.status === 'playing') {
+          sim.speed = Math.min(MAX_SPEED, BASE_SPEED + sim.score * 0.45);
+          const dx = sim.speed * dt;
+          sim.distance += dx;
+          sim.groundOffset = (sim.groundOffset + dx) % 48;
+          sim.speedLineOffset = (sim.speedLineOffset + dx * 1.45) % w;
+
+          const nextScore = Math.floor(sim.distance / 14);
+          if (nextScore !== sim.score) {
+            sim.score = nextScore;
+            setScore(nextScore);
+          }
+
+          // Cat vertical physics
+          if (sim.jumpBufferTimer > 0) {
+            sim.jumpBufferTimer = Math.max(0, sim.jumpBufferTimer - dt);
+          }
+          if (sim.landingTimer > 0) {
+            sim.landingTimer = Math.max(0, sim.landingTimer - dt);
+          }
+
+          const wasGrounded = sim.isGrounded;
+          sim.catVy += GRAVITY * dt;
+          sim.catY += sim.catVy * dt;
+
+          if (sim.catY >= GROUND_Y - CAT_HEIGHT) {
+            sim.catY = GROUND_Y - CAT_HEIGHT;
+            sim.catVy = 0;
+            sim.isGrounded = true;
+
+            if (!wasGrounded) {
+              sim.landingTimer = 0.085;
+              spawnDust(CAT_X + 8, GROUND_Y, 4);
+              if (sim.jumpBufferTimer > 0) {
+                sim.catVy = JUMP_VELOCITY;
+                sim.isGrounded = false;
+                sim.jumpBufferTimer = 0;
+              }
+            }
+          } else {
+            sim.isGrounded = false;
+          }
+
+          // Running leg animation cadence
+          if (sim.isGrounded) {
+            sim.legTimer += dt * (sim.speed / BASE_SPEED);
+            if (sim.legTimer >= 0.095) {
+              sim.legTimer = 0;
+              sim.legFrame = sim.legFrame === 0 ? 1 : 0;
+            }
+          }
+
+          // Spawn geometric box obstacles
+          sim.nextSpawnIn -= dx;
+          if (sim.nextSpawnIn <= 0) {
+            const roll = Math.random();
+            const variant: Obstacle['variant'] =
+              roll < 0.45 ? 'single' : roll < 0.78 ? 'tall' : 'wide';
+            const obsWidth = variant === 'wide' ? 34 : variant === 'tall' ? 18 : 22;
+            const obsHeight = variant === 'tall' ? 38 : variant === 'wide' ? 24 : 28;
+
+            sim.obstacles.push({
+              x: w + 16,
+              width: obsWidth,
+              height: obsHeight,
+              variant,
+            });
+
+            const minGap = Math.max(175, sim.speed * 0.62);
+            const maxGap = minGap + 150;
+            sim.nextSpawnIn = minGap + Math.random() * (maxGap - minGap);
+          }
+
+          // Advance & check collisions (forgiving inset hitbox)
+          const catHitX = CAT_X + 12;
+          const catHitY = sim.catY + 6;
+          const catHitW = CAT_WIDTH - 18;
+          const catHitH = CAT_HEIGHT - 8;
+
+          for (let i = sim.obstacles.length - 1; i >= 0; i--) {
+            const obs = sim.obstacles[i];
+            obs.x -= dx;
+
+            const obsY = GROUND_Y - obs.height;
+            const obsHitX = obs.x + 3;
+            const obsHitY = obsY + 3;
+            const obsHitW = obs.width - 6;
+            const obsHitH = obs.height - 4;
+
+            const collided =
+              catHitX < obsHitX + obsHitW &&
+              catHitX + catHitW > obsHitX &&
+              catHitY < obsHitY + obsHitH &&
+              catHitY + catHitH > obsHitY;
+
+            if (collided) {
+              sim.status = 'gameover';
+              sim.gameOverAt = performance.now();
+              setStatus('gameover');
+              const currentBest = Math.max(sim.bestScore, readStoredBestScore());
+              if (sim.score > currentBest) {
+                sim.bestScore = sim.score;
+                setSessionBest(sim.score);
+                persistBestScore(sim.score);
+              } else {
+                sim.bestScore = currentBest;
+              }
+              break;
+            }
+
+            if (obs.x + obs.width < -20) {
+              sim.obstacles.splice(i, 1);
+            }
+          }
+        } else if (sim.status === 'idle') {
+          // Gentle subtle idle tail/leg readiness without moving obstacles
+          sim.legFrame = 0;
+        }
+
+        // Update dust particles
+        for (let i = sim.dust.length - 1; i >= 0; i--) {
+          const p = sim.dust[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            sim.dust.splice(i, 1);
+          }
+        }
+
+        // 2. Render Japanese Indie Pixel-Art × GFX Editorial Arena
+        ctx.clearRect(0, 0, w, LOGICAL_HEIGHT);
+        ctx.fillStyle = '#0D0D0F';
+        ctx.fillRect(0, 0, w, LOGICAL_HEIGHT);
+
+        // Subtle architectural grid
+        ctx.strokeStyle = 'rgba(244, 241, 234, 0.045)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < w; gx += 32) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, GROUND_Y);
+          ctx.stroke();
+        }
+        for (let gy = 32; gy < GROUND_Y; gy += 32) {
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(w, gy);
+          ctx.stroke();
+        }
+
+        // Halftone dot strip near upper corner + subtle vermilion GFX sun ring
+        ctx.fillStyle = 'rgba(244, 241, 234, 0.09)';
+        for (let hx = 16; hx < w - 16; hx += 12) {
+          ctx.fillRect(hx, 14, 1.5, 1.5);
+          ctx.fillRect(hx + 6, 22, 1.5, 1.5);
+        }
+
+        const sunX = w - 74;
+        const sunY = 54;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 18, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(230, 59, 46, 0.16)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.setLineDash([3, 3]);
+        ctx.arc(sunX, sunY, 24, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(230, 59, 46, 0.35)';
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Speed lines when moving
+        if (sim.status === 'playing') {
+          ctx.fillStyle = 'rgba(244, 241, 234, 0.14)';
+          const speedLines = [
+            { y: 42, len: 26, offset: 0.2 },
+            { y: 74, len: 42, offset: 0.55 },
+            { y: 102, len: 18, offset: 0.82 },
+          ];
+          for (const sl of speedLines) {
+            const lx =
+              ((w - ((sim.speedLineOffset + w * sl.offset) % w)) + w) % w;
+            ctx.fillRect(lx, sl.y, sl.len, 1.5);
+          }
+        }
+
+        // Ground ruler line & scrolling distance ticks
+        ctx.fillStyle = 'rgba(244, 241, 234, 0.45)';
+        ctx.fillRect(0, GROUND_Y, w, 1.5);
+
+        for (let tx = -sim.groundOffset; tx < w; tx += 24) {
+          const isMajor = Math.abs(Math.round(tx + sim.groundOffset) % 48) < 2;
+          ctx.fillStyle = isMajor
+            ? 'rgba(230, 59, 46, 0.65)'
+            : 'rgba(244, 241, 234, 0.2)';
+          ctx.fillRect(Math.round(tx), GROUND_Y + 4, 2, isMajor ? 7 : 4);
+        }
+
+        // Geometric Box Obstacles
+        for (const obs of sim.obstacles) {
+          const oy = GROUND_Y - obs.height;
+          // Crisp monochrome box
+          ctx.fillStyle = '#18181B';
+          ctx.fillRect(Math.round(obs.x), oy, obs.width, obs.height);
+          ctx.strokeStyle = '#F4F1EA';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(
+            Math.round(obs.x) + 0.75,
+            oy + 0.75,
+            obs.width - 1.5,
+            obs.height - 1.5
+          );
+
+          // Editorial halftone fill inside box + vermilion corner cap
+          ctx.fillStyle = 'rgba(244, 241, 234, 0.22)';
+          for (let py = oy + 8; py < GROUND_Y - 4; py += 5) {
+            for (let px = obs.x + 5; px < obs.x + obs.width - 4; px += 5) {
+              ctx.fillRect(Math.round(px), py, 1.5, 1.5);
+            }
+          }
+          ctx.fillStyle = '#E63B2E';
+          ctx.fillRect(Math.round(obs.x), oy, obs.width, 4);
+        }
+
+        // Dust particles
+        for (const p of sim.dust) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.accent ? '#E63B2E' : '#F4F1EA';
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 3);
+        }
+        ctx.globalAlpha = 1;
+
+        // Pixel-Art Cat Sprite
+        let sprite: string[];
+        if (sim.status === 'gameover') {
+          sprite = CAT_HIT_SPRITE;
+        } else if (!sim.isGrounded) {
+          sprite = CAT_JUMP_SPRITE;
+        } else {
+          sprite = [
+            ...CAT_HEAD_AND_TORSO,
+            ...(sim.legFrame === 0 ? CAT_LEGS_RUN_A : CAT_LEGS_RUN_B),
+          ];
+        }
+
+        const squashX = sim.landingTimer > 0 ? 1.08 : 1;
+        const squashY = sim.landingTimer > 0 ? 0.9 : 1;
+        drawCatSprite(
+          ctx,
+          sprite,
+          Math.round(CAT_X),
+          Math.round(sim.catY),
+          squashX,
+          squashY
+        );
+      }
+
+      rafId = requestAnimationFrame(loop);
+    };
+
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
+  }, [persistBestScore, spawnDust]);
+
+  const formattedScore = String(score).padStart(5, '0');
+  const formattedBest = String(bestScore).padStart(5, '0');
+
+  return (
+    <div className="border border-[#F4F1EA]/15 bg-[#111113] p-4">
+      {/* Compact Arcade Zine Header */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[11px] tracking-wider">
+        <div className="flex items-center gap-2">
+          <span className="inline-block h-2 w-2 bg-[#E63B2E]" aria-hidden="true" />
+          <span className="text-[#F4F1EA]">MINI GAME · CAT RUNNER</span>
+        </div>
+
+        <div className="flex items-center gap-4 text-[#8E8C86]">
+          <span>
+            BEST <span className="text-[#F4F1EA]">{formattedBest}</span>
+          </span>
+          <span>
+            SCORE <span className="text-[#E63B2E]">{formattedScore}</span>
+          </span>
+        </div>
+      </div>
+
+      {/* Playable Arena */}
+      <div
+        ref={containerRef}
+        tabIndex={0}
+        role="application"
+        aria-label="Cat Runner mini game. Press Space, Arrow Up, or tap to jump."
+        onPointerDown={(e) => {
+          e.preventDefault();
+          containerRef.current?.focus({ preventScroll: true });
+          startOrJump();
+        }}
+        onPointerUp={() => cutJumpShort()}
+        className="relative w-full cursor-pointer select-none overflow-hidden border border-[#F4F1EA]/20 bg-[#0D0D0F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+      >
+        <canvas
+          ref={canvasRef}
+          className="block h-[176px] w-full"
+        />
+
+        {/* Idle Start Overlay */}
+        {status === 'idle' && (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#0A0A0B]/35 px-4 text-center">
+            <div className="inline-flex items-center gap-2 border border-[#F4F1EA]/30 bg-[#0A0A0B]/90 px-3.5 py-1.5 font-mono-tabular text-xs text-[#F4F1EA]">
+              <Play className="h-3.5 w-3.5 text-[#E63B2E]" aria-hidden="true" />
+              <span>PRESS SPACE / ↑ / TAP TO RUN</span>
+            </div>
+          </div>
+        )}
+
+        {/* Game Over Overlay */}
+        {status === 'gameover' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0A0B]/70 px-4 text-center">
+            <p className="font-bitmap text-xl tracking-tight text-[#F4F1EA]">
+              GAME OVER
+            </p>
+            <p className="mt-1 font-mono-tabular text-[11px] text-[#8E8C86]">
+              SCORE {formattedScore} · BEST {formattedBest}
+            </p>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                containerRef.current?.focus({ preventScroll: true });
+                startOrJump();
+              }}
+              className="mt-3 inline-flex items-center gap-1.5 border border-[#E63B2E] bg-[#E63B2E] px-3.5 py-1.5 font-mono-tabular text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors hover:bg-[#F4F1EA] hover:text-[#0A0A0B]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Restart</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Subtle Controls Footer */}
+      <div className="mt-2.5 flex items-center justify-between font-mono-tabular text-[10px] tracking-wider text-[#8E8C86]">
+        <span>CONTROLS: SPACE · ↑ · CLICK / TAP</span>
+        <span>PIXEL CAT · 60FPS</span>
+      </div>
+    </div>
+  );
+}

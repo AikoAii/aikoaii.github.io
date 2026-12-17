@@ -1,17 +1,24 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Play, Pause, ArrowUpRight, Disc3 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Play, Pause, ArrowUpRight, Disc3, AudioWaveform } from 'lucide-react';
 import { motion } from 'motion/react';
-import { portfolioConfig } from '@/lib/portfolio-config';
+import { portfolioConfig, type MusicTrackItem } from '@/lib/portfolio-config';
+import InteractivePiano from '@/components/InteractivePiano';
 
-const WAVEFORM_BARS = [
-  24, 42, 68, 36, 54, 88, 62, 30, 48, 76, 92, 58, 34, 66, 84, 46, 28, 72, 95,
-  60, 40, 78, 52, 32, 64, 86, 44, 26, 58, 74, 48, 36, 62, 40, 28, 20,
+// Static editorial waveform profile displayed when audio and keyboard are idle
+const STATIC_WAVEFORM_BARS = [
+  18, 28, 44, 24, 38, 62, 46, 22, 34, 54, 68, 42, 26, 48, 60, 32, 20, 52, 70,
+  44, 30, 56, 38, 24, 46, 64, 34, 20, 42, 54, 36, 26, 44, 30, 22, 16, 28, 40,
+  24, 18,
 ];
 
+const BAR_COUNT = STATIC_WAVEFORM_BARS.length;
+const SVG_HEIGHT = 76;
+const SVG_WIDTH = 400;
+
 function formatSeconds(sec: number): string {
-  if (!Number.isFinite(sec) || sec < 0) return '00:00';
+  if (!Number.isFinite(sec) || sec <= 0) return '00:00';
   const mins = Math.floor(sec / 60);
   const rem = Math.floor(sec % 60);
   return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
@@ -19,72 +26,307 @@ function formatSeconds(sec: number): string {
 
 export default function SoundNotesSection() {
   const { music } = portfolioConfig;
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
+
+  // Shared Web Audio API refs
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const masterGainRef = useRef<GainNode | null>(null);
+  const mediaElRef = useRef<HTMLAudioElement | null>(null);
+  const mediaConnectedRef = useRef(false);
+
+  // Direct SVG bar refs for smooth 60fps waveform rendering without React re-renders
+  const barRectRefs = useRef<(SVGRectElement | null)[]>([]);
+  const rafRef = useRef<number | null>(null);
+
+  // Piano synth state
+  const [volume, setVolume] = useState(0.75);
+  const [isMuted, setIsMuted] = useState(false);
+  const [activeNotes, setActiveNotes] = useState<string[]>([]);
+
+  // Original Track List state (single track active at a time, no autoplay)
+  const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
+  const [isTrackPlaying, setIsTrackPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [standbyNoticeId, setStandbyNoticeId] = useState<string | null>(null);
 
-  const hasAudio = music.audioSrc.trim().length > 0;
+  const ensureAudioGraph = useCallback(() => {
+    if (typeof window === 'undefined') return null;
 
+    if (!audioCtxRef.current) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return null;
+
+      const ctx = new AudioCtx();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 128;
+      analyser.smoothingTimeConstant = 0.8;
+
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(isMuted ? 0 : volume, ctx.currentTime);
+
+      masterGain.connect(analyser);
+      analyser.connect(ctx.destination);
+
+      audioCtxRef.current = ctx;
+      analyserRef.current = analyser;
+      masterGainRef.current = masterGain;
+    }
+
+    const ctx = audioCtxRef.current;
+    const masterGain = masterGainRef.current;
+    const analyser = analyserRef.current;
+    if (!ctx || !masterGain || !analyser) return null;
+
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+
+    return { ctx, masterGain, analyser };
+  }, [isMuted, volume]);
+
+  // Sync piano master volume with GainNode
   useEffect(() => {
-    const audioEl = audioRef.current;
-    if (!audioEl) return;
+    const ctx = audioCtxRef.current;
+    const masterGain = masterGainRef.current;
+    if (!ctx || !masterGain) return;
+    const target = isMuted ? 0 : volume;
+    masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.015);
+  }, [volume, isMuted]);
 
-    const handleTimeUpdate = () => setCurrentTime(audioEl.currentTime);
-    const handleLoadedMetadata = () => setDuration(audioEl.duration || 0);
-    const handleEnded = () => {
-      setIsPlaying(false);
+  // Cleanup AudioContext on unmount
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close();
+        audioCtxRef.current = null;
+      }
+    };
+  }, []);
+
+  // Wire HTML5 <audio> events for real audio tracks
+  useEffect(() => {
+    const el = mediaElRef.current;
+    if (!el) return;
+
+    const onTimeUpdate = () => setCurrentTime(el.currentTime);
+    const onLoadedMetadata = () => setDuration(el.duration || 0);
+    const onEnded = () => {
+      setIsTrackPlaying(false);
       setCurrentTime(0);
     };
+    const onPause = () => setIsTrackPlaying(false);
+    const onPlay = () => setIsTrackPlaying(true);
 
-    audioEl.addEventListener('timeupdate', handleTimeUpdate);
-    audioEl.addEventListener('loadedmetadata', handleLoadedMetadata);
-    audioEl.addEventListener('ended', handleEnded);
+    el.addEventListener('timeupdate', onTimeUpdate);
+    el.addEventListener('loadedmetadata', onLoadedMetadata);
+    el.addEventListener('ended', onEnded);
+    el.addEventListener('pause', onPause);
+    el.addEventListener('play', onPlay);
 
     return () => {
-      audioEl.removeEventListener('timeupdate', handleTimeUpdate);
-      audioEl.removeEventListener('loadedmetadata', handleLoadedMetadata);
-      audioEl.removeEventListener('ended', handleEnded);
+      el.removeEventListener('timeupdate', onTimeUpdate);
+      el.removeEventListener('loadedmetadata', onLoadedMetadata);
+      el.removeEventListener('ended', onEnded);
+      el.removeEventListener('pause', onPause);
+      el.removeEventListener('play', onPlay);
     };
-  }, [hasAudio]);
+  }, []);
+
+  // Drive Waveform Visualizer directly from Web Audio AnalyserNode when live
+  const isLiveAudio = activeNotes.length > 0 || isTrackPlaying;
+
+  useEffect(() => {
+    const resetToStatic = () => {
+      for (let i = 0; i < BAR_COUNT; i++) {
+        const rect = barRectRefs.current[i];
+        if (!rect) continue;
+        const pct = STATIC_WAVEFORM_BARS[i] / 100;
+        const barH = Math.max(6, Math.round(pct * (SVG_HEIGHT - 10)));
+        const y = Math.round((SVG_HEIGHT - barH) / 2);
+        rect.setAttribute('y', String(y));
+        rect.setAttribute('height', String(barH));
+        rect.setAttribute(
+          'fill',
+          i % 8 === 0 ? 'rgba(230, 59, 46, 0.55)' : 'rgba(244, 241, 234, 0.25)'
+        );
+      }
+    };
+
+    if (!isLiveAudio) {
+      resetToStatic();
+      return;
+    }
+
+    const analyser = analyserRef.current;
+    if (!analyser) {
+      resetToStatic();
+      return;
+    }
+
+    const freqData = new Uint8Array(analyser.frequencyBinCount);
+
+    const tick = () => {
+      analyser.getByteFrequencyData(freqData);
+      let hasSignal = false;
+
+      for (let i = 0; i < BAR_COUNT; i++) {
+        const rect = barRectRefs.current[i];
+        if (!rect) continue;
+
+        const binIdx = Math.min(
+          freqData.length - 1,
+          Math.floor((i / BAR_COUNT) * (freqData.length * 0.72))
+        );
+        const energy = freqData[binIdx] / 255;
+        if (energy > 0.02) hasSignal = true;
+
+        const baseStatic = (STATIC_WAVEFORM_BARS[i] / 100) * 0.22;
+        const level = Math.min(1, Math.max(0.1, baseStatic + energy * 0.9));
+        const barH = Math.max(6, Math.round(level * (SVG_HEIGHT - 8)));
+        const y = Math.round((SVG_HEIGHT - barH) / 2);
+
+        rect.setAttribute('y', String(y));
+        rect.setAttribute('height', String(barH));
+        rect.setAttribute(
+          'fill',
+          energy > 0.42
+            ? '#E63B2E'
+            : energy > 0.14
+              ? '#F4F1EA'
+              : 'rgba(244, 241, 234, 0.35)'
+        );
+      }
+
+      // If cross-origin track lacks analyser signal, still reflect real playback progress
+      if (!hasSignal && isTrackPlaying && duration > 0) {
+        const ratio = currentTime / duration;
+        for (let i = 0; i < BAR_COUNT; i++) {
+          const rect = barRectRefs.current[i];
+          if (!rect) continue;
+          const pct = STATIC_WAVEFORM_BARS[i] / 100;
+          const barH = Math.max(6, Math.round(pct * (SVG_HEIGHT - 10)));
+          const y = Math.round((SVG_HEIGHT - barH) / 2);
+          rect.setAttribute('y', String(y));
+          rect.setAttribute('height', String(barH));
+          rect.setAttribute(
+            'fill',
+            i / BAR_COUNT <= ratio ? '#E63B2E' : 'rgba(244, 241, 234, 0.25)'
+          );
+        }
+      }
+
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [isLiveAudio, isTrackPlaying, currentTime, duration]);
 
   if (!music.enabled) {
     return null;
   }
 
-  const togglePlayback = async () => {
-    const audioEl = audioRef.current;
-    if (!audioEl || !hasAudio) return;
+  const handleToggleTrack = async (track: MusicTrackItem) => {
+    const hasSrc = track.audioSrc.trim().length > 0;
+    if (!hasSrc) {
+      setStandbyNoticeId((prev) => (prev === track.id ? null : track.id));
+      return;
+    }
 
-    if (isPlaying) {
-      audioEl.pause();
-      setIsPlaying(false);
-    } else {
+    setStandbyNoticeId(null);
+    const el = mediaElRef.current;
+    if (!el) return;
+
+    const graph = ensureAudioGraph();
+    if (graph && !mediaConnectedRef.current) {
       try {
-        await audioEl.play();
-        setIsPlaying(true);
+        const source = graph.ctx.createMediaElementSource(el);
+        source.connect(graph.analyser);
+        mediaConnectedRef.current = true;
       } catch {
-        setIsPlaying(false);
+        // Fallback to native HTMLAudio playback if cross-origin prevents MediaElementSource
       }
+    }
+
+    if (activeTrackId === track.id) {
+      if (isTrackPlaying) {
+        el.pause();
+        setIsTrackPlaying(false);
+      } else {
+        try {
+          await el.play();
+          setIsTrackPlaying(true);
+        } catch {
+          setIsTrackPlaying(false);
+        }
+      }
+      return;
+    }
+
+    // Enforce single active track at a time
+    el.pause();
+    el.src = track.audioSrc;
+    el.currentTime = 0;
+    setActiveTrackId(track.id);
+    setCurrentTime(0);
+    setDuration(0);
+
+    try {
+      await el.play();
+      setIsTrackPlaying(true);
+    } catch {
+      setIsTrackPlaying(false);
     }
   };
 
-  const progressRatio = duration > 0 ? currentTime / duration : 0;
+  const handleSeekTrack = (
+    track: MusicTrackItem,
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    const el = mediaElRef.current;
+    if (
+      !el ||
+      activeTrackId !== track.id ||
+      track.audioSrc.trim().length === 0 ||
+      duration <= 0
+    ) {
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickRatio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    el.currentTime = clickRatio * duration;
+    setCurrentTime(el.currentTime);
+  };
+
+  const activeTrack = music.tracks.find((t) => t.id === activeTrackId) ?? null;
 
   return (
     <section
       id="sound"
-      className="relative w-full border-t border-[#F4F1EA]/12 bg-[#0A0A0B] py-20 text-[#F4F1EA] md:py-24"
+      className="relative w-full border-t border-[#F4F1EA]/12 bg-[#0A0A0B] py-20 text-[#F4F1EA] zine-grain md:py-24"
     >
       <div className="mx-auto max-w-[1440px] px-6 md:px-10">
         {/* Guitar-String Header Rule with Fret Marker */}
-        <div className="relative mb-10">
+        <div className="relative mb-9">
           <div className="flex flex-col gap-[5px]" aria-hidden="true">
             {[0, 1, 2, 3, 4, 5].map((str) => (
               <div
                 key={str}
                 className="h-px w-full bg-[#F4F1EA]/15"
-                style={{ opacity: 0.4 + str * 0.1 }}
+                style={{ opacity: 0.35 + str * 0.1 }}
               />
             ))}
           </div>
@@ -94,131 +336,247 @@ export default function SoundNotesSection() {
           />
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-60px' }}
-          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12"
-        >
-          {/* Left: Track & Instrument Metadata */}
+        {/* Section Heading Row */}
+        <div className="mb-10 grid grid-cols-1 gap-6 border-b border-[#F4F1EA]/12 pb-6 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-6">
-            <div className="flex items-center gap-3 font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
+            <div className="flex flex-wrap items-center gap-3 font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
               <span className="text-[#E63B2E]">04</span>
               <span aria-hidden="true">·</span>
               <span>{music.sectionSubtitle}</span>
               <span aria-hidden="true">·</span>
-              <span>{music.tempo}</span>
-            </div>
-
-            <h2 className="mt-3 font-bitmap text-3xl tracking-tight text-[#F4F1EA] md:text-4xl">
-              {music.sectionTitle}
-            </h2>
-
-            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-tabular text-xs text-[#C9C5BC]">
-              <span>{music.instrument}</span>
-              <span aria-hidden="true" className="text-[#E63B2E]">
-                /
-              </span>
               <span>{music.tuning}</span>
             </div>
+            <h2 className="mt-2.5 font-bitmap text-3xl tracking-tight text-[#F4F1EA] md:text-5xl">
+              {music.sectionTitle}
+            </h2>
+          </div>
 
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#8E8C86] md:text-base">
+          <div className="flex flex-col justify-between gap-3 lg:col-span-6 lg:items-end lg:text-right">
+            <p className="max-w-xl text-sm leading-relaxed text-[#8E8C86]">
               {music.description}
             </p>
-
             {music.externalLinkUrl.trim().length > 0 && (
               <a
                 href={music.externalLinkUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-5 inline-flex items-center gap-1.5 font-mono-tabular text-xs text-[#F4F1EA] transition-colors hover:text-[#E63B2E]"
+                className="inline-flex items-center gap-1.5 font-mono-tabular text-xs text-[#F4F1EA] transition-colors hover:text-[#E63B2E]"
               >
                 <span>{music.externalLinkLabel}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             )}
           </div>
+        </div>
 
-          {/* Right: Conditional Audio Controller or Honest Waveform Placeholder */}
-          <div className="lg:col-span-6">
-            <div className="border border-[#F4F1EA]/15 bg-[#141416] p-6">
-              <div className="flex items-center justify-between gap-4 border-b border-[#F4F1EA]/12 pb-4">
-                <div className="flex items-center gap-3">
+        {/* Hidden Shared Audio Element (Single Active Track, No Autoplay) */}
+        <audio ref={mediaElRef} preload="metadata" />
+
+        {/* Compact Two-Column Japanese Indie Music Zine Layout */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-60px' }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12"
+        >
+          {/* Left: Original Track List (2–3 Slots) */}
+          <div className="border border-[#F4F1EA]/15 bg-[#111113] p-5 lg:col-span-5">
+            <div className="mb-4 flex items-center justify-between border-b border-[#F4F1EA]/12 pb-3 font-mono-tabular text-[11px] tracking-wider">
+              <span className="text-[#F4F1EA]">ORIGINAL TRACKS · TAPE LOG</span>
+              <span className="text-[#E63B2E]">{music.tracks.length} SLOTS</span>
+            </div>
+
+            <div className="divide-y divide-[#F4F1EA]/10">
+              {music.tracks.map((track) => {
+                const hasSrc = track.audioSrc.trim().length > 0;
+                const isThisActive = activeTrackId === track.id;
+                const isThisPlaying = isThisActive && isTrackPlaying;
+                const trackProgressPct =
+                  isThisActive && duration > 0
+                    ? Math.min(100, (currentTime / duration) * 100)
+                    : 0;
+
+                return (
+                  <div key={track.id} className="py-3.5 first:pt-1 last:pb-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-[10px] tracking-wider text-[#8E8C86]">
+                          <span className="text-[#E63B2E]">{track.index}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{track.genre}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{track.bpm} BPM</span>
+                        </div>
+                        <h3 className="mt-1 truncate font-bitmap text-base tracking-tight text-[#F4F1EA]">
+                          {track.title}
+                        </h3>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-3">
+                        <span className="font-mono-tabular text-[11px] text-[#8E8C86]">
+                          {isThisActive && duration > 0
+                            ? `${formatSeconds(currentTime)} / ${formatSeconds(duration)}`
+                            : track.duration}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleTrack(track)}
+                          aria-label={
+                            hasSrc
+                              ? isThisPlaying
+                                ? `Pause ${track.title}`
+                                : `Play ${track.title}`
+                              : `${track.title} awaiting audio file`
+                          }
+                          className={`inline-flex h-8 w-8 items-center justify-center border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E] ${
+                            isThisPlaying
+                              ? 'border-[#E63B2E] bg-[#E63B2E] text-[#F4F1EA]'
+                              : hasSrc
+                                ? 'border-[#F4F1EA]/25 bg-[#F4F1EA] text-[#0A0A0B] hover:border-[#E63B2E] hover:bg-[#E63B2E] hover:text-[#F4F1EA]'
+                                : 'border-[#F4F1EA]/15 bg-transparent text-[#8E8C86] hover:border-[#E63B2E] hover:text-[#F4F1EA]'
+                          }`}
+                        >
+                          {isThisPlaying ? (
+                            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Track Progress Bar */}
+                    <button
+                      type="button"
+                      onClick={(e) => handleSeekTrack(track, e)}
+                      disabled={!hasSrc || !isThisActive}
+                      aria-label={`Track progress for ${track.title}`}
+                      className="mt-2.5 block h-1.5 w-full overflow-hidden bg-[#F4F1EA]/10 text-left disabled:cursor-default"
+                    >
+                      <span
+                        className="block h-full bg-[#E63B2E] transition-[width] duration-150"
+                        style={{ width: `${trackProgressPct}%` }}
+                      />
+                    </button>
+
+                    {standbyNoticeId === track.id && !hasSrc && (
+                      <p className="mt-2 font-mono-tabular text-[10px] text-[#8E8C86]">
+                        Slot ready — set <span className="text-[#E63B2E]">audioSrc</span>{' '}
+                        for {track.title} in lib/portfolio-config.ts.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right: Waveform Visualizer + Two-Octave Interactive Piano */}
+          <div className="border border-[#F4F1EA]/15 bg-[#111113] p-5 lg:col-span-7">
+            {/* Waveform Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F4F1EA]/12 pb-3">
+              <div className="flex items-center gap-2.5">
+                {isTrackPlaying ? (
                   <Disc3
-                    className={`h-4 w-4 text-[#E63B2E] ${
-                      isPlaying ? 'animate-spin' : ''
+                    className="h-4 w-4 animate-spin text-[#E63B2E]"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <AudioWaveform
+                    className={`h-4 w-4 ${
+                      activeNotes.length > 0 ? 'text-[#E63B2E]' : 'text-[#8E8C86]'
                     }`}
                     aria-hidden="true"
                   />
-                  <span className="font-bitmap text-lg text-[#F4F1EA]">
-                    {music.trackTitle}
-                  </span>
-                </div>
-                <span className="font-mono-tabular text-xs text-[#8E8C86]">
-                  {hasAudio
-                    ? `${formatSeconds(currentTime)} / ${formatSeconds(duration)}`
-                    : 'WAVEFORM PLACEHOLDER'}
+                )}
+                <span className="font-mono-tabular text-[11px] tracking-wider text-[#F4F1EA]">
+                  {activeNotes.length > 0
+                    ? 'WEB AUDIO · POLY SYNTH LIVE'
+                    : isTrackPlaying && activeTrack
+                      ? `PLAYING · ${activeTrack.title}`
+                      : 'WAVEFORM MONITOR · STATIC TRACE'}
                 </span>
               </div>
 
-              {/* Waveform Bars */}
+              <span className="font-mono-tabular text-[11px] text-[#8E8C86]">
+                {isLiveAudio ? (
+                  <span className="text-[#E63B2E]">SIGNAL ACTIVE</span>
+                ) : (
+                  'STANDBY'
+                )}
+              </span>
+            </div>
+
+            {/* Responsive SVG Waveform Visualizer */}
+            <div className="relative my-4 border border-[#F4F1EA]/10 bg-[#0A0A0B] px-3 py-2.5">
               <div
                 aria-hidden="true"
-                className="my-6 flex h-16 items-center justify-between gap-1"
+                className="mb-1 flex items-center justify-between font-mono-tabular text-[9px] text-[#8E8C86]/70"
               >
-                {WAVEFORM_BARS.map((heightPct, barIdx) => {
-                  const barRatio = barIdx / WAVEFORM_BARS.length;
-                  const isActive = hasAudio && barRatio <= progressRatio;
+                <span>0dB</span>
+                <span>CH 01 / 02 — ANALYSER</span>
+                <span>-24dB</span>
+              </div>
+              <svg
+                aria-hidden="true"
+                viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
+                className="h-20 w-full"
+                preserveAspectRatio="none"
+              >
+                {/* Technical center reference line */}
+                <line
+                  x1="0"
+                  y1={SVG_HEIGHT / 2}
+                  x2={SVG_WIDTH}
+                  y2={SVG_HEIGHT / 2}
+                  stroke="rgba(244, 241, 234, 0.12)"
+                  strokeWidth="1"
+                  strokeDasharray="3 4"
+                />
+                {STATIC_WAVEFORM_BARS.map((heightPct, idx) => {
+                  const slotW = SVG_WIDTH / BAR_COUNT;
+                  const barW = Math.max(3, slotW - 4);
+                  const x = idx * slotW + 2;
+                  const barH = Math.max(
+                    6,
+                    Math.round((heightPct / 100) * (SVG_HEIGHT - 10))
+                  );
+                  const y = Math.round((SVG_HEIGHT - barH) / 2);
 
                   return (
-                    <span
-                      key={barIdx}
-                      style={{ height: `${heightPct}%` }}
-                      className={`w-1 transition-colors duration-150 ${
-                        isActive
-                          ? 'bg-[#E63B2E]'
-                          : barIdx % 9 === 0
-                            ? 'bg-[#E63B2E]/55'
-                            : 'bg-[#F4F1EA]/25'
-                      }`}
+                    <rect
+                      key={idx}
+                      ref={(el) => {
+                        barRectRefs.current[idx] = el;
+                      }}
+                      x={x}
+                      y={y}
+                      width={barW}
+                      height={barH}
+                      fill={
+                        idx % 8 === 0
+                          ? 'rgba(230, 59, 46, 0.55)'
+                          : 'rgba(244, 241, 234, 0.25)'
+                      }
                     />
                   );
                 })}
-              </div>
-
-              {/* Controls Row */}
-              {hasAudio ? (
-                <div className="flex items-center justify-between gap-4">
-                  <audio ref={audioRef} src={music.audioSrc} preload="metadata" />
-                  <button
-                    type="button"
-                    onClick={togglePlayback}
-                    className="inline-flex items-center gap-2 border border-[#F4F1EA]/25 bg-[#F4F1EA] px-4 py-2 text-xs font-semibold uppercase tracking-wider text-[#0A0A0B] transition-colors duration-200 hover:border-[#E63B2E] hover:bg-[#E63B2E] hover:text-[#F4F1EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
-                  >
-                    {isPlaying ? (
-                      <>
-                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Pause</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Play Track</span>
-                      </>
-                    )}
-                  </button>
-                  <span className="font-mono-tabular text-[11px] text-[#8E8C86]">
-                    AUDIO PREVIEW READY
-                  </span>
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[11px] text-[#8E8C86]">
-                  <span>AUDIO SLOT · ADD audioSrc IN portfolio-config.ts</span>
-                  <span className="text-[#E63B2E]">STANDBY</span>
-                </div>
-              )}
+              </svg>
             </div>
+
+            {/* Interactive Two-Octave Piano Keyboard */}
+            <InteractivePiano
+              ensureAudioGraph={ensureAudioGraph}
+              volume={volume}
+              isMuted={isMuted}
+              onVolumeChange={(next) => {
+                setVolume(next);
+                if (next > 0 && isMuted) setIsMuted(false);
+              }}
+              onToggleMute={() => setIsMuted((prev) => !prev)}
+              onActiveNotesChange={setActiveNotes}
+            />
           </div>
         </motion.div>
       </div>

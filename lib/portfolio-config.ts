@@ -56,6 +56,28 @@ export interface PhotoJournalItem {
   imageSrc: string;
 }
 
+export interface MusicTrackItem {
+  id: string;
+  index: string;
+  title: string;
+  genre: string;
+  bpm: number;
+  duration: string;
+  audioSrc: string;
+}
+
+export interface MusicConfig {
+  enabled: boolean;
+  sectionTitle: string;
+  sectionSubtitle: string;
+  instrument: string;
+  tuning: string;
+  description: string;
+  externalLinkLabel: string;
+  externalLinkUrl: string;
+  tracks: MusicTrackItem[];
+}
+
 export interface PortfolioConfig {
   identity: {
     name: string;
@@ -109,19 +131,7 @@ export interface PortfolioConfig {
     sectionDescription: string;
     galleryItems: PhotoJournalItem[];
   };
-  music: {
-    enabled: boolean;
-    sectionTitle: string;
-    sectionSubtitle: string;
-    instrument: string;
-    trackTitle: string;
-    tuning: string;
-    tempo: string;
-    description: string;
-    audioSrc: string;
-    externalLinkLabel: string;
-    externalLinkUrl: string;
-  };
+  music: MusicConfig;
   contact: {
     headline: string;
     subtext: string;
@@ -138,7 +148,7 @@ export const portfolioConfig: PortfolioConfig = {
     role: 'PROGRAMMER · PHOTOGRAPHER · MUSICIAN',
     location: 'INDONESIA · GMT+7',
     availability: 'OPEN TO COLLABORATIONS',
-    email: 'hello@your-domain.example',
+    email: 'annurmusthofa.id@gmail.com',
     copyrightYear: '2026',
     socials: [
       { label: 'GITHUB', category: 'Development', href: 'https://github.com' },
@@ -356,19 +366,45 @@ export const portfolioConfig: PortfolioConfig = {
     enabled: true,
     sectionTitle: 'Sound Notes',
     sectionSubtitle: 'Music & Guitar',
-    instrument: '[INSTRUMENT: ELECTRIC / ACOUSTIC GUITAR]',
-    trackTitle: '[TRACK / LOOP SKETCH TITLE]',
-    tuning: '[TUNING: E A D G B E]',
-    tempo: '[92 BPM]',
+    instrument: 'ELECTRIC / ACOUSTIC GUITAR · KEYS',
+    tuning: 'TUNING · E A D G B E',
     description:
-      '[Sound note placeholder: Short reflection on guitar arrangements, ambient chord voicings, or late-night tape sketches. Add an `audioSrc` path in portfolio-config.ts to enable playback.]',
-    audioSrc: '',
-    externalLinkLabel: '[LISTEN / ARCHIVE LINK]',
+      'Tape sketches, guitar arrangements, and two-octave synth notes. Add real audio files via audioSrc in portfolio-config.ts to enable track playback.',
+    externalLinkLabel: 'YOUTUBE / SOUND ARCHIVE',
     externalLinkUrl: '',
+    tracks: [
+      {
+        id: 'sketch-01',
+        index: '01',
+        title: 'TAPE SKETCH 01',
+        genre: 'Ambient Guitar',
+        bpm: 84,
+        duration: '02:14',
+        audioSrc: '',
+      },
+      {
+        id: 'sketch-02',
+        index: '02',
+        title: 'RAINY CHORD STUDY',
+        genre: 'Indie Instrumental',
+        bpm: 96,
+        duration: '01:48',
+        audioSrc: '',
+      },
+      {
+        id: 'sketch-03',
+        index: '03',
+        title: 'NIGHT LOOP NO. 3',
+        genre: 'Lo-Fi / Guitar & Keys',
+        bpm: 78,
+        duration: '02:36',
+        audioSrc: '',
+      },
+    ],
   },
   contact: {
-    headline: "LET'S BUILD SOMETHING EXPRESSIVE",
+    headline: "LET'S MAKE SOMETHING THAT RESONATES.",
     subtext:
-      '[Contact note placeholder: Open to creative frontend collaborations, design engineering roles, and selected commissions.]',
+      'Have an idea, a project, or simply want to say hello? My inbox is always open.',
   },
 };

@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy, Check, ArrowUpRight } from 'lucide-react';
+import { Copy, Check, ArrowUpRight, Mail } from 'lucide-react';
 import { motion } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
+import CatRunnerGame from '@/components/CatRunnerGame';
 
 export default function ContactFooter() {
   const { identity, contact } = portfolioConfig;
@@ -13,72 +14,151 @@ export default function ContactFooter() {
     try {
       await navigator.clipboard.writeText(identity.email);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setCopied(false);
+      // Fallback copy for restricted clipboard environments
+      try {
+        const tempInput = document.createElement('input');
+        tempInput.value = identity.email;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      } catch {
+        setCopied(false);
+      }
     }
   };
 
   return (
-    <footer
+    <section
       id="contact"
-      className="w-full border-t border-[#F4F1EA]/12 bg-[#0A0A0B] pb-12 pt-24 text-[#F4F1EA] zine-grain md:pt-32"
+      aria-labelledby="contact-heading"
+      className="relative flex min-h-screen w-full scroll-mt-16 flex-col justify-between overflow-hidden border-t border-[#F4F1EA]/20 bg-[#0A0A0B] pb-10 pt-24 text-[#F4F1EA] zine-grain md:pt-28"
     >
-      <div className="mx-auto max-w-[1440px] px-6 md:px-10">
+      {/* Subtle Top Vermilion Section Boundary Accent */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 top-0 h-[2px] w-24 bg-[#E63B2E]"
+      />
+
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-6 md:px-10">
+        {/* Top Editorial Meta Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F4F1EA]/12 pb-5 font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
+          <div className="flex items-center gap-3">
+            <span className="text-[#E63B2E]">05</span>
+            <span aria-hidden="true">·</span>
+            <span className="text-[#F4F1EA]">CONTACT</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span>{identity.availability}</span>
+            <span aria-hidden="true" className="text-[#E63B2E]">
+              ·
+            </span>
+            <span>{identity.location}</span>
+          </div>
+        </div>
+
+        {/* Main Full-Viewport Contact & Compact Mini-Game Composition */}
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-80px' }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="grid grid-cols-1 gap-12 border-b border-[#F4F1EA]/12 pb-20 lg:grid-cols-12 lg:items-end"
+          className="my-auto grid grid-cols-1 items-center gap-12 py-14 lg:grid-cols-12 lg:gap-12"
         >
-          <div className="lg:col-span-8">
-            <span className="font-mono-tabular text-xs tracking-wider text-[#E63B2E]">
-              05 · CONTACT
-            </span>
-            <h2 className="mt-4 text-balance font-bitmap text-4xl leading-[0.98] tracking-tight text-[#F4F1EA] sm:text-6xl md:text-7xl">
+          {/* Left: Dominant Contact Headline, Copy & Email Actions */}
+          <div className="lg:col-span-7">
+            <h2
+              id="contact-heading"
+              className="text-balance font-bitmap text-4xl leading-[1.02] tracking-tight text-[#F4F1EA] sm:text-5xl md:text-6xl lg:text-7xl"
+            >
               {contact.headline}
             </h2>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-[#8E8C86]">
+
+            <p className="mt-6 max-w-xl text-base leading-[1.7] text-[#C9C5BC] md:text-lg">
               {contact.subtext}
             </p>
-          </div>
 
-          <div className="flex flex-col items-start gap-4 lg:col-span-4 lg:items-end">
-            <span className="font-mono-tabular text-xs text-[#8E8C86]">
-              DIRECT INQUIRIES
-            </span>
-            <div className="flex flex-wrap items-center gap-3">
+            {/* Direct Email Display */}
+            <div className="mt-8 border-l-2 border-[#E63B2E] pl-4">
+              <span className="block font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
+                DIRECT INBOX
+              </span>
               <a
                 href={`mailto:${identity.email}`}
-                className="font-bitmap text-xl text-[#F4F1EA] underline decoration-[#E63B2E] decoration-2 underline-offset-4 transition-colors hover:text-[#E63B2E] md:text-2xl"
+                className="mt-1 inline-block break-all font-mono-tabular text-base text-[#F4F1EA] transition-colors hover:text-[#E63B2E] sm:text-xl"
               >
                 {identity.email}
               </a>
+            </div>
+
+            {/* Primary Email Actions: Send Email & Copy Email */}
+            <div className="mt-7 flex flex-wrap items-center gap-3.5">
+              <a
+                href={`mailto:${identity.email}`}
+                className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border border-[#E63B2E] bg-[#E63B2E] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:bg-[#F4F1EA] hover:border-[#F4F1EA] hover:text-[#0A0A0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+              >
+                <Mail className="h-4 w-4" aria-hidden="true" />
+                <span>Send Email</span>
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+
               <button
                 type="button"
                 onClick={handleCopyEmail}
                 aria-label="Copy email address"
-                className="inline-flex h-10 items-center gap-1.5 border border-[#F4F1EA]/25 px-3 font-mono-tabular text-xs text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+                className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border border-[#F4F1EA]/25 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
               >
                 {copied ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#E63B2E]" aria-hidden="true" />
-                    <span>Copied</span>
+                    <Check className="h-4 w-4 text-[#E63B2E]" aria-hidden="true" />
+                    <span>Email Copied</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Copy</span>
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                    <span>Copy Email</span>
                   </>
                 )}
               </button>
             </div>
+
+            {/* Social Links Strip */}
+            <div className="mt-10 border-t border-[#F4F1EA]/12 pt-5">
+              <span className="mb-3 block font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
+                ELSEWHERE
+              </span>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 font-mono-tabular text-xs">
+                {identity.socials.map((social) => (
+                  <a
+                    key={social.label}
+                    href={social.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[#C9C5BC] transition-colors duration-200 hover:text-[#E63B2E]"
+                  >
+                    <span>{social.label}</span>
+                    <ArrowUpRight
+                      className="h-3.5 w-3.5 text-[#E63B2E]"
+                      aria-hidden="true"
+                    />
+                  </a>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Compact Japanese Indie Pixel-Art Cat Runner */}
+          <div className="lg:col-span-5">
+            <CatRunnerGame />
           </div>
         </motion.div>
 
-        {/* Footer Bottom Row */}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-6 font-mono-tabular text-xs text-[#8E8C86]">
+        {/* Minimal Editorial Footer */}
+        <footer className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#F4F1EA]/12 pt-6 font-mono-tabular text-xs text-[#8E8C86]">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#F4F1EA]">
               © {identity.copyrightYear} {identity.name}
@@ -89,22 +169,11 @@ export default function ContactFooter() {
             <span>{identity.location}</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            {identity.socials.map((social) => (
-              <a
-                key={social.label}
-                href={social.href}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 transition-colors duration-200 hover:text-[#F4F1EA]"
-              >
-                <span>{social.label}</span>
-                <ArrowUpRight className="h-3 w-3 text-[#E63B2E]" aria-hidden="true" />
-              </a>
-            ))}
-          </div>
-        </div>
+          <span className="text-[11px] tracking-wider text-[#8E8C86]/80">
+            {portfolioConfig.navigation.brandLabel} · END OF ISSUE
+          </span>
+        </footer>
       </div>
-    </footer>
+    </section>
   );
 }
