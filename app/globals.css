@@ -53,6 +53,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.font-jp {
+  font-family: var(--font-jp), 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;
+}
+
 @keyframes marquee-scroll {
   0% {
     transform: translate3d(0%, 0, 0);

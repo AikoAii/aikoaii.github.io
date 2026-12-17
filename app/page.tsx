@@ -3,14 +3,7 @@ import PortfolioExperienceProvider from '@/components/PortfolioExperienceProvide
 import IntroCurtain from '@/components/IntroCurtain';
 import CustomCursor from '@/components/CustomCursor';
 import Header from '@/components/Header';
-import HeroSection from '@/components/HeroSection';
-import AboutSection from '@/components/AboutSection';
-import ServicesSection from '@/components/ServicesSection';
-import LatestProjectSection from '@/components/LatestProjectSection';
-import MoreProjectsSection from '@/components/MoreProjectsSection';
-import VisualJournalSection from '@/components/VisualJournalSection';
-import SoundNotesSection from '@/components/SoundNotesSection';
-import ContactFooter from '@/components/ContactFooter';
+import PortfolioShell from '@/components/PortfolioShell';
 
 export default function HomePage() {
   return (
@@ -20,16 +13,7 @@ export default function HomePage() {
           <IntroCurtain />
           <CustomCursor />
           <Header />
-          <main>
-            <HeroSection />
-            <AboutSection />
-            <ServicesSection />
-            <LatestProjectSection />
-            <MoreProjectsSection />
-            <VisualJournalSection />
-            <SoundNotesSection />
-          </main>
-          <ContactFooter />
+          <PortfolioShell />
         </div>
       </PortfolioExperienceProvider>
     </MotionProvider>

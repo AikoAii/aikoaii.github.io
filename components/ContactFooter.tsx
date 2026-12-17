@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy, Check, ArrowUpRight, Mail } from 'lucide-react';
+import { Copy, Check, ArrowUpRight, ArrowLeft, Mail } from 'lucide-react';
 import { motion } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
 import CatRunnerGame from '@/components/CatRunnerGame';
@@ -14,9 +14,9 @@ import {
 } from '@/components/EditorialGfx';
 import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
-export default function ContactFooter() {
+export default function ContactFooter({ isFocused = false }: { isFocused?: boolean }) {
   const { identity, contact } = portfolioConfig;
-  const { playClick } = usePortfolioExperience();
+  const { playClick, exitFocusedMode } = usePortfolioExperience();
   const [copied, setCopied] = useState(false);
 
   const handleCopyEmail = async () => {
@@ -45,7 +45,11 @@ export default function ContactFooter() {
     <section
       id="contact"
       aria-labelledby="contact-heading"
-      className="relative flex min-h-screen w-full scroll-mt-16 flex-col justify-between overflow-hidden border-t border-[#F4F1EA]/20 bg-[#0A0A0B] pb-10 pt-20 text-[#F4F1EA] zine-grain md:pt-28"
+      className={`relative flex w-full scroll-mt-20 flex-col justify-between overflow-hidden border-t border-[#F4F1EA]/20 bg-[#0A0A0B] text-[#F4F1EA] zine-grain ${
+        isFocused
+          ? 'min-h-[calc(100dvh-4.125rem)] pb-5 pt-6 md:pb-6 md:pt-8'
+          : 'min-h-screen pb-10 pt-20 md:pt-28'
+      }`}
     >
       {/* Subtle Top Vermilion Section Boundary Accent */}
       <div
@@ -66,7 +70,7 @@ export default function ContactFooter() {
 
       <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-5 sm:px-6 md:px-10">
         {/* Top Editorial Meta Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F4F1EA]/12 pb-5 font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F4F1EA]/12 pb-4 font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#E63B2E]">06</span>
             <span aria-hidden="true">·</span>
@@ -86,25 +90,37 @@ export default function ContactFooter() {
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-80px' }}
+          viewport={{ once: true, amount: 0.1 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="my-auto grid grid-cols-1 items-center gap-10 py-10 sm:py-14 lg:grid-cols-12 lg:gap-12"
+          className={`my-auto grid grid-cols-1 items-center lg:grid-cols-12 ${
+            isFocused
+              ? 'gap-8 py-5 md:py-6 lg:gap-10'
+              : 'gap-10 py-10 sm:py-14 lg:gap-12'
+          }`}
         >
           {/* Left: Dominant Contact Headline, Copy & Email Actions */}
           <div className="min-w-0 lg:col-span-7">
             <h2
               id="contact-heading"
-              className="text-balance font-bitmap text-3xl leading-[1.04] tracking-tight text-[#F4F1EA] sm:text-5xl md:text-6xl lg:text-7xl"
+              className={`text-balance font-bitmap leading-[1.04] tracking-tight text-[#F4F1EA] ${
+                isFocused
+                  ? 'text-3xl sm:text-4xl md:text-5xl lg:text-6xl'
+                  : 'text-3xl sm:text-5xl md:text-6xl lg:text-7xl'
+              }`}
             >
               {contact.headline}
             </h2>
 
-            <p className="mt-6 max-w-xl text-base leading-[1.7] text-[#C9C5BC] md:text-lg">
+            <p
+              className={`max-w-xl text-base leading-[1.7] text-[#C9C5BC] md:text-lg ${
+                isFocused ? 'mt-4' : 'mt-6'
+              }`}
+            >
               {contact.subtext}
             </p>
 
             {/* Direct Email Display */}
-            <div className="mt-8 border-l-2 border-[#E63B2E] pl-4">
+            <div className={`border-l-2 border-[#E63B2E] pl-4 ${isFocused ? 'mt-5' : 'mt-8'}`}>
               <span className="block font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
                 DIRECT INBOX
               </span>
@@ -118,7 +134,7 @@ export default function ContactFooter() {
             </div>
 
             {/* Magnetic Primary Email Actions: Send Email & Copy Email */}
-            <div className="mt-7 flex flex-wrap items-center gap-3.5">
+            <div className={`flex flex-wrap items-center gap-3.5 ${isFocused ? 'mt-5' : 'mt-7'}`}>
               <MagneticWrapper>
                 <a
                   href={`mailto:${identity.email}`}
@@ -155,11 +171,11 @@ export default function ContactFooter() {
             </div>
 
             {/* Social Links Strip */}
-            <div className="mt-10 border-t border-[#F4F1EA]/12 pt-5">
-              <span className="mb-3 block font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
+            <div className={`border-t border-[#F4F1EA]/12 pt-4 ${isFocused ? 'mt-6' : 'mt-10 pt-5'}`}>
+              <span className="mb-2.5 block font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
                 ELSEWHERE
               </span>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 font-mono-tabular text-xs">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono-tabular text-xs">
                 {identity.socials.map((social) => (
                   <a
                     key={social.label}
@@ -187,7 +203,7 @@ export default function ContactFooter() {
         </motion.div>
 
         {/* Minimal Editorial Footer */}
-        <footer className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#F4F1EA]/12 pt-6 font-mono-tabular text-xs text-[#8E8C86]">
+        <footer className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[#F4F1EA]/12 pt-4 font-mono-tabular text-xs text-[#8E8C86]">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#F4F1EA]">
               © {identity.copyrightYear} {identity.name}
@@ -198,7 +214,20 @@ export default function ContactFooter() {
             <span>{identity.location}</span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
+            {isFocused && (
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  exitFocusedMode();
+                }}
+                className="inline-flex items-center gap-1.5 text-[11px] text-[#8E8C86] transition-colors hover:text-[#E63B2E]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>ESC · FREE SCROLL</span>
+              </button>
+            )}
             <SparkleBurst className="h-3 w-3 text-[#E63B2E]" />
             <span className="text-[11px] tracking-wider text-[#8E8C86]/85">
               {portfolioConfig.navigation.brandLabel} · END OF ISSUE

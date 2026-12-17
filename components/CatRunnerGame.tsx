@@ -183,6 +183,12 @@ export default function CatRunnerGame() {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { playJump, playHit } = usePortfolioExperience();
+  const playJumpRef = useRef(playJump);
+  const playHitRef = useRef(playHit);
+  useEffect(() => {
+    playJumpRef.current = playJump;
+    playHitRef.current = playHit;
+  }, [playJump, playHit]);
 
   const [status, setStatus] = useState<GameStatus>('idle');
   const [score, setScore] = useState(0);
@@ -193,6 +199,10 @@ export default function CatRunnerGame() {
     () => 0
   );
   const bestScore = Math.max(sessionBest, storedBestScore);
+
+  const isInViewRef = useRef(false);
+  const rafIdRef = useRef<number | null>(null);
+  const ensureRunningRef = useRef<() => void>(() => {});
 
   const simRef = useRef({
     status: 'idle' as GameStatus,
@@ -258,6 +268,7 @@ export default function CatRunnerGame() {
       sim.nextSpawnIn = 260;
       setScore(0);
       setStatus('playing');
+      ensureRunningRef.current();
       return;
     }
 
@@ -273,7 +284,8 @@ export default function CatRunnerGame() {
       sim.catVy = JUMP_VELOCITY;
       sim.isGrounded = false;
       spawnDust(CAT_X + 10, GROUND_Y, 4);
-      playJump();
+      playJumpRef.current();
+      ensureRunningRef.current();
       return;
     }
 
@@ -282,11 +294,12 @@ export default function CatRunnerGame() {
       sim.isGrounded = false;
       sim.jumpBufferTimer = 0;
       spawnDust(CAT_X + 10, GROUND_Y, 4);
-      playJump();
+      playJumpRef.current();
+      ensureRunningRef.current();
     } else {
       sim.jumpBufferTimer = 0.11;
     }
-  }, [spawnDust, playJump]);
+  }, [spawnDust]);
 
   const cutJumpShort = useCallback(() => {
     const sim = simRef.current;
@@ -295,32 +308,7 @@ export default function CatRunnerGame() {
     }
   }, []);
 
-  // Resize canvas cleanly with devicePixelRatio
-  useEffect(() => {
-    const container = containerRef.current;
-    const canvas = canvasRef.current;
-    if (!container || !canvas) return;
-
-    const resize = () => {
-      const width = Math.max(260, Math.floor(container.clientWidth));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      simRef.current.width = width;
-      canvas.width = width * dpr;
-      canvas.height = LOGICAL_HEIGHT * dpr;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.imageSmoothingEnabled = false;
-      }
-    };
-
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
-
-  // Keyboard bindings (active while playing or focused)
+  // Keyboard bindings (scoped to visible & playing/focused arena; ignores inputs)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
@@ -331,6 +319,19 @@ export default function CatRunnerGame() {
       ) {
         return;
       }
+      const elTarget = e.target as HTMLElement | null;
+      if (
+        elTarget &&
+        (elTarget.tagName === 'INPUT' ||
+          elTarget.tagName === 'TEXTAREA' ||
+          elTarget.tagName === 'SELECT' ||
+          elTarget.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (!isInViewRef.current) return;
+
       const isFocused =
         containerRef.current &&
         (document.activeElement === containerRef.current ||
@@ -365,327 +366,374 @@ export default function CatRunnerGame() {
     };
   }, [startOrJump, cutJumpShort]);
 
-  // 60fps Canvas Loop
+  // Demand-driven 60fps Canvas Loop (runs only when visible AND active, plus single initial/resize render)
   useEffect(() => {
-    let rafId = 0;
-    let lastTime = performance.now();
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
 
-    const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-
+    const renderFrame = (dt: number) => {
       const sim = simRef.current;
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-      if (ctx) {
-        const w = sim.width;
+      const w = sim.width;
 
-        if (sim.status === 'playing') {
-          sim.speed = Math.min(MAX_SPEED, BASE_SPEED + sim.score * 0.45);
-          const dx = sim.speed * dt;
-          sim.distance += dx;
-          sim.groundOffset = (sim.groundOffset + dx) % 48;
-          sim.speedLineOffset = (sim.speedLineOffset + dx * 1.55) % w;
+      if (sim.status === 'playing') {
+        sim.speed = Math.min(MAX_SPEED, BASE_SPEED + sim.score * 0.45);
+        const dx = sim.speed * dt;
+        sim.distance += dx;
+        sim.groundOffset = (sim.groundOffset + dx) % 48;
+        sim.speedLineOffset = (sim.speedLineOffset + dx * 1.55) % w;
 
-          const nextScore = Math.floor(sim.distance / 14);
-          if (nextScore !== sim.score) {
-            sim.score = nextScore;
-            setScore(nextScore);
-          }
+        const nextScore = Math.floor(sim.distance / 14);
+        if (nextScore !== sim.score) {
+          sim.score = nextScore;
+          setScore(nextScore);
+        }
 
-          if (sim.jumpBufferTimer > 0) {
-            sim.jumpBufferTimer = Math.max(0, sim.jumpBufferTimer - dt);
-          }
-          if (sim.landingTimer > 0) {
-            sim.landingTimer = Math.max(0, sim.landingTimer - dt);
-          }
+        if (sim.jumpBufferTimer > 0) {
+          sim.jumpBufferTimer = Math.max(0, sim.jumpBufferTimer - dt);
+        }
+        if (sim.landingTimer > 0) {
+          sim.landingTimer = Math.max(0, sim.landingTimer - dt);
+        }
 
-          const wasGrounded = sim.isGrounded;
-          sim.catVy += GRAVITY * dt;
-          sim.catY += sim.catVy * dt;
+        const wasGrounded = sim.isGrounded;
+        sim.catVy += GRAVITY * dt;
+        sim.catY += sim.catVy * dt;
 
-          if (sim.catY >= GROUND_Y - CAT_HEIGHT) {
-            sim.catY = GROUND_Y - CAT_HEIGHT;
-            sim.catVy = 0;
-            sim.isGrounded = true;
+        if (sim.catY >= GROUND_Y - CAT_HEIGHT) {
+          sim.catY = GROUND_Y - CAT_HEIGHT;
+          sim.catVy = 0;
+          sim.isGrounded = true;
 
-            if (!wasGrounded) {
-              sim.landingTimer = 0.1;
-              spawnDust(CAT_X + 8, GROUND_Y, 4);
-              if (sim.jumpBufferTimer > 0) {
-                sim.catVy = JUMP_VELOCITY;
-                sim.isGrounded = false;
-                sim.jumpBufferTimer = 0;
-                playJump();
-              }
-            }
-          } else {
-            sim.isGrounded = false;
-          }
-
-          // Smooth 3-frame feline run & tail animation
-          if (sim.isGrounded) {
-            sim.legTimer += dt * (sim.speed / BASE_SPEED);
-            if (sim.legTimer >= 0.085) {
-              sim.legTimer = 0;
-              sim.legFrame = (sim.legFrame + 1) % CAT_RUN_FRAMES.length;
+          if (!wasGrounded) {
+            sim.landingTimer = 0.1;
+            spawnDust(CAT_X + 8, GROUND_Y, 4);
+            if (sim.jumpBufferTimer > 0) {
+              sim.catVy = JUMP_VELOCITY;
+              sim.isGrounded = false;
+              sim.jumpBufferTimer = 0;
+              playJumpRef.current();
             }
           }
-
-          // Grounded geometric block obstacles (never float or self-move)
-          sim.nextSpawnIn -= dx;
-          if (sim.nextSpawnIn <= 0) {
-            const roll = Math.random();
-            const variant: Obstacle['variant'] =
-              roll < 0.34
-                ? 'single'
-                : roll < 0.62
-                  ? 'tall'
-                  : roll < 0.84
-                    ? 'wide'
-                    : 'stepped';
-            const obsWidth =
-              variant === 'wide'
-                ? 36
-                : variant === 'stepped'
-                  ? 34
-                  : variant === 'tall'
-                    ? 18
-                    : 22;
-            const obsHeight =
-              variant === 'tall'
-                ? 38
-                : variant === 'stepped'
-                  ? 34
-                  : variant === 'wide'
-                    ? 24
-                    : 28;
-
-            sim.obstacles.push({
-              x: w + 16,
-              width: obsWidth,
-              height: obsHeight,
-              variant,
-            });
-
-            // Guaranteed fair spacing
-            const minGap = Math.max(200, sim.speed * 0.7);
-            const maxGap = minGap + 150;
-            sim.nextSpawnIn = minGap + Math.random() * (maxGap - minGap);
-          }
-
-          // Forgiving AABB hitbox
-          const catHitX = CAT_X + 12;
-          const catHitY = sim.catY + 6;
-          const catHitW = CAT_WIDTH - 16;
-          const catHitH = CAT_HEIGHT - 8;
-
-          for (let i = sim.obstacles.length - 1; i >= 0; i--) {
-            const obs = sim.obstacles[i];
-            obs.x -= dx;
-
-            const obsY = GROUND_Y - obs.height;
-            const obsHitX = obs.x + 3;
-            const obsHitY = obsY + 3;
-            const obsHitW = obs.width - 6;
-            const obsHitH = obs.height - 4;
-
-            const collided =
-              catHitX < obsHitX + obsHitW &&
-              catHitX + catHitW > obsHitX &&
-              catHitY < obsHitY + obsHitH &&
-              catHitY + catHitH > obsHitY;
-
-            if (collided) {
-              sim.status = 'gameover';
-              sim.gameOverAt = performance.now();
-              setStatus('gameover');
-              playHit();
-              const currentBest = Math.max(sim.bestScore, readStoredBestScore());
-              if (sim.score > currentBest) {
-                sim.bestScore = sim.score;
-                setSessionBest(sim.score);
-                persistBestScore(sim.score);
-              } else {
-                sim.bestScore = currentBest;
-              }
-              break;
-            }
-
-            if (obs.x + obs.width < -20) {
-              sim.obstacles.splice(i, 1);
-            }
-          }
-        } else if (sim.status === 'idle') {
-          sim.legFrame = 0;
-        }
-
-        // Dust particle update
-        for (let i = sim.dust.length - 1; i >= 0; i--) {
-          const p = sim.dust[i];
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.life -= dt;
-          if (p.life <= 0) {
-            sim.dust.splice(i, 1);
-          }
-        }
-
-        // Render Experimental GFX Arcade Canvas
-        ctx.clearRect(0, 0, w, LOGICAL_HEIGHT);
-        ctx.fillStyle = '#0D0D0F';
-        ctx.fillRect(0, 0, w, LOGICAL_HEIGHT);
-
-        // Architectural background grid
-        ctx.strokeStyle = 'rgba(244, 241, 234, 0.045)';
-        ctx.lineWidth = 1;
-        for (let gx = 0; gx < w; gx += 32) {
-          ctx.beginPath();
-          ctx.moveTo(gx, 0);
-          ctx.lineTo(gx, GROUND_Y);
-          ctx.stroke();
-        }
-        for (let gy = 32; gy < GROUND_Y; gy += 32) {
-          ctx.beginPath();
-          ctx.moveTo(0, gy);
-          ctx.lineTo(w, gy);
-          ctx.stroke();
-        }
-
-        // Halftone dot strip + subtle starburst & orbit accent
-        ctx.fillStyle = 'rgba(244, 241, 234, 0.09)';
-        for (let hx = 16; hx < w - 16; hx += 12) {
-          ctx.fillRect(hx, 14, 1.5, 1.5);
-          ctx.fillRect(hx + 6, 22, 1.5, 1.5);
-        }
-
-        const sunX = w - 68;
-        const sunY = 52;
-        ctx.beginPath();
-        ctx.arc(sunX, sunY, 16, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(230, 59, 46, 0.16)';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.setLineDash([3, 3]);
-        ctx.arc(sunX, sunY, 23, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(230, 59, 46, 0.35)';
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Speed lines scaling subtly with speed
-        if (sim.status === 'playing') {
-          const speedRatio = (sim.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED);
-          ctx.fillStyle = `rgba(244, 241, 234, ${0.12 + speedRatio * 0.16})`;
-          const speedLines = [
-            { y: 38, len: 26, offset: 0.18 },
-            { y: 66, len: 42, offset: 0.52 },
-            { y: 94, len: 20, offset: 0.78 },
-            { y: 118, len: 34, offset: 0.36 },
-          ];
-          for (const sl of speedLines) {
-            const lx =
-              ((w - ((sim.speedLineOffset + w * sl.offset) % w)) + w) % w;
-            ctx.fillRect(lx, sl.y, sl.len + speedRatio * 18, 1.5);
-          }
-        }
-
-        // Ground track line & distance markers
-        ctx.fillStyle = 'rgba(244, 241, 234, 0.48)';
-        ctx.fillRect(0, GROUND_Y, w, 1.5);
-
-        for (let tx = -sim.groundOffset; tx < w; tx += 24) {
-          const isMajor = Math.abs(Math.round(tx + sim.groundOffset) % 48) < 2;
-          ctx.fillStyle = isMajor
-            ? 'rgba(230, 59, 46, 0.65)'
-            : 'rgba(244, 241, 234, 0.22)';
-          ctx.fillRect(Math.round(tx), GROUND_Y + 4, 2, isMajor ? 7 : 4);
-        }
-
-        // Strictly grounded geometric block obstacles
-        for (const obs of sim.obstacles) {
-          const ox = Math.round(obs.x);
-          const oy = GROUND_Y - obs.height;
-
-          if (obs.variant === 'stepped') {
-            // Stepped geometric twin block grounded firmly on track
-            const leftW = 16;
-            const leftH = 22;
-            const rightW = obs.width - leftW;
-            const rightH = obs.height;
-
-            ctx.fillStyle = '#18181B';
-            ctx.fillRect(ox, GROUND_Y - leftH, leftW, leftH);
-            ctx.fillRect(ox + leftW, oy, rightW, rightH);
-
-            ctx.strokeStyle = '#F4F1EA';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(ox + 0.75, GROUND_Y - leftH + 0.75, leftW - 1, leftH - 1.5);
-            ctx.strokeRect(
-              ox + leftW + 0.25,
-              oy + 0.75,
-              rightW - 1,
-              rightH - 1.5
-            );
-
-            ctx.fillStyle = '#E63B2E';
-            ctx.fillRect(ox, GROUND_Y - leftH, leftW, 3);
-            ctx.fillRect(ox + leftW, oy, rightW, 4);
-          } else {
-            ctx.fillStyle = '#18181B';
-            ctx.fillRect(ox, oy, obs.width, obs.height);
-            ctx.strokeStyle = '#F4F1EA';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(ox + 0.75, oy + 0.75, obs.width - 1.5, obs.height - 1.5);
-
-            // Halftone inner fill + vermilion top registration cap
-            ctx.fillStyle = 'rgba(244, 241, 234, 0.22)';
-            for (let py = oy + 8; py < GROUND_Y - 4; py += 5) {
-              for (let px = ox + 5; px < ox + obs.width - 4; px += 5) {
-                ctx.fillRect(px, py, 1.5, 1.5);
-              }
-            }
-            ctx.fillStyle = '#E63B2E';
-            ctx.fillRect(ox, oy, obs.width, 4);
-          }
-        }
-
-        // Pixel dust particles
-        for (const p of sim.dust) {
-          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-          ctx.fillStyle = p.accent ? '#E63B2E' : '#F4F1EA';
-          ctx.fillRect(Math.round(p.x), Math.round(p.y), 2.5, 2.5);
-        }
-        ctx.globalAlpha = 1;
-
-        // Draw Pixel-Art Cat Sprite
-        let sprite: string[];
-        if (sim.status === 'gameover') {
-          sprite = CAT_HIT_SPRITE;
-        } else if (!sim.isGrounded) {
-          sprite = CAT_JUMP_SPRITE;
         } else {
-          sprite = CAT_RUN_FRAMES[sim.legFrame];
+          sim.isGrounded = false;
         }
 
-        const squashX = sim.landingTimer > 0 ? 1.12 : 1;
-        const squashY = sim.landingTimer > 0 ? 0.86 : 1;
-        drawCatSprite(
-          ctx,
-          sprite,
-          Math.round(CAT_X),
-          Math.round(sim.catY),
-          squashX,
-          squashY
-        );
+        if (sim.isGrounded) {
+          sim.legTimer += dt * (sim.speed / BASE_SPEED);
+          if (sim.legTimer >= 0.085) {
+            sim.legTimer = 0;
+            sim.legFrame = (sim.legFrame + 1) % CAT_RUN_FRAMES.length;
+          }
+        }
+
+        sim.nextSpawnIn -= dx;
+        if (sim.nextSpawnIn <= 0) {
+          const roll = Math.random();
+          const variant: Obstacle['variant'] =
+            roll < 0.34
+              ? 'single'
+              : roll < 0.62
+                ? 'tall'
+                : roll < 0.84
+                  ? 'wide'
+                  : 'stepped';
+          const obsWidth =
+            variant === 'wide'
+              ? 36
+              : variant === 'stepped'
+                ? 34
+                : variant === 'tall'
+                  ? 18
+                  : 22;
+          const obsHeight =
+            variant === 'tall'
+              ? 38
+              : variant === 'stepped'
+                ? 34
+                : variant === 'wide'
+                  ? 24
+                  : 28;
+
+          sim.obstacles.push({
+            x: w + 16,
+            width: obsWidth,
+            height: obsHeight,
+            variant,
+          });
+
+          const minGap = Math.max(200, sim.speed * 0.7);
+          const maxGap = minGap + 150;
+          sim.nextSpawnIn = minGap + Math.random() * (maxGap - minGap);
+        }
+
+        const catHitX = CAT_X + 12;
+        const catHitY = sim.catY + 6;
+        const catHitW = CAT_WIDTH - 16;
+        const catHitH = CAT_HEIGHT - 8;
+
+        for (let i = sim.obstacles.length - 1; i >= 0; i--) {
+          const obs = sim.obstacles[i];
+          obs.x -= dx;
+
+          const obsY = GROUND_Y - obs.height;
+          const obsHitX = obs.x + 3;
+          const obsHitY = obsY + 3;
+          const obsHitW = obs.width - 6;
+          const obsHitH = obs.height - 4;
+
+          const collided =
+            catHitX < obsHitX + obsHitW &&
+            catHitX + catHitW > obsHitX &&
+            catHitY < obsHitY + obsHitH &&
+            catHitY + catHitH > obsHitY;
+
+          if (collided) {
+            sim.status = 'gameover';
+            sim.gameOverAt = performance.now();
+            setStatus('gameover');
+            playHitRef.current();
+            const currentBest = Math.max(sim.bestScore, readStoredBestScore());
+            if (sim.score > currentBest) {
+              sim.bestScore = sim.score;
+              setSessionBest(sim.score);
+              persistBestScore(sim.score);
+            } else {
+              sim.bestScore = currentBest;
+            }
+            break;
+          }
+
+          if (obs.x + obs.width < -20) {
+            sim.obstacles.splice(i, 1);
+          }
+        }
+      } else if (sim.status === 'idle') {
+        sim.legFrame = 0;
       }
 
-      rafId = requestAnimationFrame(loop);
+      for (let i = sim.dust.length - 1; i >= 0; i--) {
+        const p = sim.dust[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) {
+          sim.dust.splice(i, 1);
+        }
+      }
+
+      ctx.clearRect(0, 0, w, LOGICAL_HEIGHT);
+      ctx.fillStyle = '#0D0D0F';
+      ctx.fillRect(0, 0, w, LOGICAL_HEIGHT);
+
+      ctx.strokeStyle = 'rgba(244, 241, 234, 0.045)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < w; gx += 32) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, GROUND_Y);
+        ctx.stroke();
+      }
+      for (let gy = 32; gy < GROUND_Y; gy += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(w, gy);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(244, 241, 234, 0.09)';
+      for (let hx = 16; hx < w - 16; hx += 12) {
+        ctx.fillRect(hx, 14, 1.5, 1.5);
+        ctx.fillRect(hx + 6, 22, 1.5, 1.5);
+      }
+
+      const sunX = w - 68;
+      const sunY = 52;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 16, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(230, 59, 46, 0.16)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.setLineDash([3, 3]);
+      ctx.arc(sunX, sunY, 23, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(230, 59, 46, 0.35)';
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (sim.status === 'playing') {
+        const speedRatio = (sim.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED);
+        ctx.fillStyle = `rgba(244, 241, 234, ${0.12 + speedRatio * 0.16})`;
+        const speedLines = [
+          { y: 38, len: 26, offset: 0.18 },
+          { y: 66, len: 42, offset: 0.52 },
+          { y: 94, len: 20, offset: 0.78 },
+          { y: 118, len: 34, offset: 0.36 },
+        ];
+        for (const sl of speedLines) {
+          const lx =
+            ((w - ((sim.speedLineOffset + w * sl.offset) % w)) + w) % w;
+          ctx.fillRect(lx, sl.y, sl.len + speedRatio * 18, 1.5);
+        }
+      }
+
+      ctx.fillStyle = 'rgba(244, 241, 234, 0.48)';
+      ctx.fillRect(0, GROUND_Y, w, 1.5);
+
+      for (let tx = -sim.groundOffset; tx < w; tx += 24) {
+        const isMajor = Math.abs(Math.round(tx + sim.groundOffset) % 48) < 2;
+        ctx.fillStyle = isMajor
+          ? 'rgba(230, 59, 46, 0.65)'
+          : 'rgba(244, 241, 234, 0.22)';
+        ctx.fillRect(Math.round(tx), GROUND_Y + 4, 2, isMajor ? 7 : 4);
+      }
+
+      for (const obs of sim.obstacles) {
+        const ox = Math.round(obs.x);
+        const oy = GROUND_Y - obs.height;
+
+        if (obs.variant === 'stepped') {
+          const leftW = 16;
+          const leftH = 22;
+          const rightW = obs.width - leftW;
+          const rightH = obs.height;
+
+          ctx.fillStyle = '#18181B';
+          ctx.fillRect(ox, GROUND_Y - leftH, leftW, leftH);
+          ctx.fillRect(ox + leftW, oy, rightW, rightH);
+
+          ctx.strokeStyle = '#F4F1EA';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(ox + 0.75, GROUND_Y - leftH + 0.75, leftW - 1, leftH - 1.5);
+          ctx.strokeRect(ox + leftW + 0.25, oy + 0.75, rightW - 1, rightH - 1.5);
+
+          ctx.fillStyle = '#E63B2E';
+          ctx.fillRect(ox, GROUND_Y - leftH, leftW, 3);
+          ctx.fillRect(ox + leftW, oy, rightW, 4);
+        } else {
+          ctx.fillStyle = '#18181B';
+          ctx.fillRect(ox, oy, obs.width, obs.height);
+          ctx.strokeStyle = '#F4F1EA';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(ox + 0.75, oy + 0.75, obs.width - 1.5, obs.height - 1.5);
+
+          ctx.fillStyle = 'rgba(244, 241, 234, 0.22)';
+          for (let py = oy + 8; py < GROUND_Y - 4; py += 5) {
+            for (let px = ox + 5; px < ox + obs.width - 4; px += 5) {
+              ctx.fillRect(px, py, 1.5, 1.5);
+            }
+          }
+          ctx.fillStyle = '#E63B2E';
+          ctx.fillRect(ox, oy, obs.width, 4);
+        }
+      }
+
+      for (const p of sim.dust) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.accent ? '#E63B2E' : '#F4F1EA';
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), 2.5, 2.5);
+      }
+      ctx.globalAlpha = 1;
+
+      let sprite: string[];
+      if (sim.status === 'gameover') {
+        sprite = CAT_HIT_SPRITE;
+      } else if (!sim.isGrounded) {
+        sprite = CAT_JUMP_SPRITE;
+      } else {
+        sprite = CAT_RUN_FRAMES[sim.legFrame];
+      }
+
+      const squashX = sim.landingTimer > 0 ? 1.12 : 1;
+      const squashY = sim.landingTimer > 0 ? 0.86 : 1;
+      drawCatSprite(
+        ctx,
+        sprite,
+        Math.round(CAT_X),
+        Math.round(sim.catY),
+        squashX,
+        squashY
+      );
     };
 
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
-  }, [persistBestScore, spawnDust, playJump, playHit]);
+    let lastTime = performance.now();
+
+    const stepLoop = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      renderFrame(dt);
+
+      const sim = simRef.current;
+      const needsNextFrame =
+        isInViewRef.current &&
+        !document.hidden &&
+        (sim.status === 'playing' || sim.dust.length > 0);
+
+      if (needsNextFrame) {
+        rafIdRef.current = requestAnimationFrame(stepLoop);
+      } else {
+        rafIdRef.current = null;
+      }
+    };
+
+    const startLoopIfNeeded = () => {
+      if (rafIdRef.current !== null) return;
+      if (!isInViewRef.current || document.hidden) return;
+      const sim = simRef.current;
+      if (sim.status !== 'playing' && sim.dust.length === 0) {
+        renderFrame(0);
+        return;
+      }
+      lastTime = performance.now();
+      rafIdRef.current = requestAnimationFrame(stepLoop);
+    };
+
+    ensureRunningRef.current = startLoopIfNeeded;
+
+    const resize = () => {
+      const width = Math.max(260, Math.floor(container.clientWidth));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      simRef.current.width = width;
+      canvas.width = width * dpr;
+      canvas.height = LOGICAL_HEIGHT * dpr;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+      }
+      renderFrame(0);
+    };
+
+    resize();
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(container);
+
+    const visibilityObserver = new IntersectionObserver(
+      (entries) => {
+        const visible = Boolean(entries[0]?.isIntersecting);
+        isInViewRef.current = visible;
+        if (visible) {
+          startLoopIfNeeded();
+        } else if (rafIdRef.current !== null) {
+          cancelAnimationFrame(rafIdRef.current);
+          rafIdRef.current = null;
+        }
+      },
+      { threshold: 0.05 }
+    );
+    visibilityObserver.observe(container);
+
+    return () => {
+      resizeObserver.disconnect();
+      visibilityObserver.disconnect();
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+    };
+  }, [persistBestScore, spawnDust]);
 
   const formattedScore = String(score).padStart(5, '0');
   const formattedBest = String(bestScore).padStart(5, '0');

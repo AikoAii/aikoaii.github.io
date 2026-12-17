@@ -23,8 +23,15 @@ const SECTION_NUMBERS: Record<string, string> = {
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { navigation } = portfolioConfig;
-  const { isMuted, toggleMute, activeSection, navigateToSection } =
-    usePortfolioExperience();
+  const {
+    isMuted,
+    toggleMute,
+    activeSection,
+    focusedPage,
+    navigateToSection,
+    playHover,
+    playClick,
+  } = usePortfolioExperience();
 
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -36,7 +43,10 @@ export default function Header() {
   useEffect(() => {
     if (!mobileOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMobileOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -49,17 +59,24 @@ export default function Header() {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     setMobileOpen(false);
+    playClick();
     navigateToSection(href);
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[#F4F1EA]/12 bg-[#0A0A0B]/92 backdrop-blur-md">
+    <header className="sticky top-0 z-40 w-full border-b border-[#F4F1EA]/12 bg-[#0A0A0B]/94 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 md:gap-8 md:px-10">
         {/* Zone 1: Compact Typographic Wordmark */}
         <a
           href="#top"
           onClick={(e) => handleNavClick(e, '#top')}
-          data-cursor-label="TOP"
+          onMouseEnter={playHover}
+          aria-label={
+            focusedPage !== null
+              ? `${navigation.brandLabel} — Return to Free Scroll Mode`
+              : `${navigation.brandLabel} — Back to top`
+          }
+          data-cursor-label={focusedPage !== null ? 'FREE' : 'TOP'}
           className="inline-flex shrink-0 items-baseline gap-2 whitespace-nowrap font-bitmap text-lg tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:text-[#E63B2E] sm:text-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
         >
           <span>{navigation.brandLabel}</span>
@@ -67,7 +84,7 @@ export default function Header() {
             aria-hidden="true"
             className="hidden font-mono-tabular text-[10px] tracking-widest text-[#8E8C86] sm:inline"
           >
-            ISSUE.01
+            {focusedPage !== null ? 'FOCUSED' : 'ISSUE.01'}
           </span>
         </a>
 
@@ -83,6 +100,7 @@ export default function Header() {
                 key={link.href}
                 href={link.href}
                 onClick={(e) => handleNavClick(e, link.href)}
+                onMouseEnter={playHover}
                 data-cursor-label="GO"
                 className={`group relative shrink-0 whitespace-nowrap py-1 font-mono-tabular text-xs font-medium tracking-widest transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E] ${
                   isActive
@@ -107,6 +125,7 @@ export default function Header() {
           <button
             type="button"
             onClick={toggleMute}
+            onMouseEnter={playHover}
             aria-pressed={!isMuted}
             aria-label={isMuted ? 'Enable UI sound effects' : 'Mute UI sound effects'}
             title={isMuted ? 'UI Sound: Muted (Click to enable)' : 'UI Sound: On'}
@@ -153,12 +172,19 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Hairline Vermilion Scroll Progress Bar */}
-      <motion.div
-        aria-hidden="true"
-        style={{ scaleX }}
-        className="h-[2px] w-full origin-left bg-[#E63B2E]"
-      />
+      {/* Hairline Vermilion Scroll / Mode Progress Bar */}
+      {focusedPage !== null ? (
+        <div
+          aria-hidden="true"
+          className="h-[2px] w-full bg-[#E63B2E]"
+        />
+      ) : (
+        <motion.div
+          aria-hidden="true"
+          style={{ scaleX }}
+          className="h-[2px] w-full origin-left bg-[#E63B2E]"
+        />
+      )}
 
       {/* Touch-Friendly Mobile Drawer */}
       <AnimatePresence>

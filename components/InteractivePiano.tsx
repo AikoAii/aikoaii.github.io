@@ -9,7 +9,6 @@ export interface PianoKeyDef {
   midi: number;
   isBlack: boolean;
   computerKey: string;
-  /** Index of the white key immediately to the left (for positioning black keys) */
   whiteIndex: number;
 }
 
@@ -58,6 +57,7 @@ interface ActiveVoice {
 }
 
 interface InteractivePianoProps {
+  isSectionActive: boolean;
   ensureAudioGraph: () => {
     ctx: AudioContext;
     masterGain: GainNode;
@@ -70,6 +70,7 @@ interface InteractivePianoProps {
 }
 
 export default function InteractivePiano({
+  isSectionActive,
   ensureAudioGraph,
   volume,
   isMuted,
@@ -78,7 +79,17 @@ export default function InteractivePiano({
   onActiveNotesChange,
 }: InteractivePianoProps) {
   const [activeNoteIds, setActiveNoteIds] = useState<string[]>([]);
+  const [isPianoFocused, setIsPianoFocused] = useState(false);
+
+  const pianoFocusRef = useRef<HTMLDivElement>(null);
   const activeVoicesRef = useRef<Map<string, ActiveVoice>>(new Map());
+  const pointerToNoteRef = useRef<Map<number, string>>(new Map());
+  const cleanupTimersRef = useRef<number[]>([]);
+  const isSectionActiveRef = useRef(isSectionActive);
+
+  useEffect(() => {
+    isSectionActiveRef.current = isSectionActive;
+  }, [isSectionActive]);
 
   const syncActiveNotes = useCallback(() => {
     const next = Array.from(activeVoicesRef.current.keys());
@@ -99,83 +110,94 @@ export default function InteractivePiano({
 
   const startNote = useCallback(
     (noteId: string, midi: number) => {
+      if (!isSectionActiveRef.current) return;
       if (activeVoicesRef.current.has(noteId)) return;
 
       const graph = ensureAudioGraph();
       if (!graph) return;
 
       const { ctx, masterGain } = graph;
-      const now = ctx.currentTime;
-      const freq = midiToFrequency(midi);
+      if (ctx.state === 'closed') return;
 
-      // Warm indie electric-piano voice: triangle fundamental + gentle sine harmonic
-      const oscPrimary = ctx.createOscillator();
-      const oscHarmonic = ctx.createOscillator();
-      const harmonicGain = ctx.createGain();
-      const filter = ctx.createBiquadFilter();
-      const envelope = ctx.createGain();
+      try {
+        const now = ctx.currentTime;
+        const freq = midiToFrequency(midi);
 
-      oscPrimary.type = 'triangle';
-      oscPrimary.frequency.setValueAtTime(freq, now);
+        const oscPrimary = ctx.createOscillator();
+        const oscHarmonic = ctx.createOscillator();
+        const harmonicGain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        const envelope = ctx.createGain();
 
-      oscHarmonic.type = 'sine';
-      oscHarmonic.frequency.setValueAtTime(freq * 2, now);
-      harmonicGain.gain.setValueAtTime(0.16, now);
+        oscPrimary.type = 'triangle';
+        oscPrimary.frequency.setValueAtTime(freq, now);
 
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(2400, now);
-      filter.Q.setValueAtTime(0.7, now);
+        oscHarmonic.type = 'sine';
+        oscHarmonic.frequency.setValueAtTime(freq * 2, now);
+        harmonicGain.gain.setValueAtTime(0.16, now);
 
-      envelope.gain.setValueAtTime(0.0001, now);
-      envelope.gain.linearRampToValueAtTime(0.26, now + 0.012);
-      envelope.gain.exponentialRampToValueAtTime(0.16, now + 0.22);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(2400, now);
+        filter.Q.setValueAtTime(0.7, now);
 
-      oscPrimary.connect(filter);
-      oscHarmonic.connect(harmonicGain);
-      harmonicGain.connect(filter);
-      filter.connect(envelope);
-      envelope.connect(masterGain);
+        envelope.gain.setValueAtTime(0.0001, now);
+        envelope.gain.linearRampToValueAtTime(0.26, now + 0.012);
+        envelope.gain.exponentialRampToValueAtTime(0.16, now + 0.22);
 
-      oscPrimary.start(now);
-      oscHarmonic.start(now);
+        oscPrimary.connect(filter);
+        oscHarmonic.connect(harmonicGain);
+        harmonicGain.connect(filter);
+        filter.connect(envelope);
+        envelope.connect(masterGain);
 
-      let stopped = false;
-      const stop = () => {
-        if (stopped) return;
-        stopped = true;
-        const releaseStart = ctx.currentTime;
-        try {
-          envelope.gain.cancelScheduledValues(releaseStart);
-          envelope.gain.setValueAtTime(
-            Math.max(envelope.gain.value, 0.0001),
-            releaseStart
-          );
-          envelope.gain.exponentialRampToValueAtTime(0.0001, releaseStart + 0.16);
-          oscPrimary.stop(releaseStart + 0.18);
-          oscHarmonic.stop(releaseStart + 0.18);
-        } catch {
-          // Ignore already-stopped oscillator
-        }
-        window.setTimeout(() => {
+        oscPrimary.start(now);
+        oscHarmonic.start(now);
+
+        let stopped = false;
+        const stop = () => {
+          if (stopped) return;
+          stopped = true;
           try {
-            oscPrimary.disconnect();
-            oscHarmonic.disconnect();
-            harmonicGain.disconnect();
-            filter.disconnect();
-            envelope.disconnect();
+            if (ctx.state !== 'closed') {
+              const releaseStart = ctx.currentTime;
+              envelope.gain.cancelScheduledValues(releaseStart);
+              envelope.gain.setValueAtTime(
+                Math.max(envelope.gain.value, 0.0001),
+                releaseStart
+              );
+              envelope.gain.exponentialRampToValueAtTime(0.0001, releaseStart + 0.16);
+              oscPrimary.stop(releaseStart + 0.18);
+              oscHarmonic.stop(releaseStart + 0.18);
+            }
           } catch {
-            // Safe cleanup
+            // Ignore already-stopped oscillator
           }
-        }, 220);
-      };
+          const tid = window.setTimeout(() => {
+            try {
+              oscPrimary.disconnect();
+              oscHarmonic.disconnect();
+              harmonicGain.disconnect();
+              filter.disconnect();
+              envelope.disconnect();
+            } catch {
+              // Safe cleanup
+            }
+          }, 220);
+          cleanupTimersRef.current.push(tid);
+        };
 
-      activeVoicesRef.current.set(noteId, { stop });
-      syncActiveNotes();
+        activeVoicesRef.current.set(noteId, { stop });
+        syncActiveNotes();
+      } catch {
+        // Guard against Web Audio errors
+      }
     },
     [ensureAudioGraph, syncActiveNotes]
   );
 
   const stopAllNotes = useCallback(() => {
+    pointerToNoteRef.current.clear();
+    if (activeVoicesRef.current.size === 0) return;
     const voices = Array.from(activeVoicesRef.current.values());
     activeVoicesRef.current.clear();
     for (const v of voices) {
@@ -184,71 +206,122 @@ export default function InteractivePiano({
     syncActiveNotes();
   }, [syncActiveNotes]);
 
-  // Computer keyboard playback (polyphonic, ignores inputs & modifiers)
+  // Stop all held notes & deactivate piano focus automatically when leaving SOUND section
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-
-      const matched = KEYBOARD_MAP.get(e.key.toLowerCase());
-      if (matched) {
-        startNote(matched.id, matched.midi);
-      }
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      const matched = KEYBOARD_MAP.get(e.key.toLowerCase());
-      if (matched) {
-        stopNote(matched.id);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
-    window.addEventListener('blur', stopAllNotes);
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
-      window.removeEventListener('blur', stopAllNotes);
+    if (!isSectionActive) {
       stopAllNotes();
+      const el = pianoFocusRef.current;
+      if (el && document.activeElement && el.contains(document.activeElement)) {
+        (document.activeElement as HTMLElement).blur();
+      }
+    }
+  }, [isSectionActive, stopAllNotes]);
+
+  // Cleanup all voices and timers on unmount
+  useEffect(() => {
+    const timers = cleanupTimersRef.current;
+    return () => {
+      stopAllNotes();
+      for (const tid of timers) {
+        window.clearTimeout(tid);
+      }
+      timers.length = 0;
     };
-  }, [startNote, stopNote, stopAllNotes]);
+  }, [stopAllNotes]);
+
+  // Scoped keyboard handler ONLY on the focused piano container inside SOUND (NO global window handler!)
+  const handleContainerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!isSectionActive || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+
+    const matched = KEYBOARD_MAP.get(e.key.toLowerCase());
+    if (matched) {
+      e.preventDefault();
+      e.stopPropagation();
+      startNote(matched.id, matched.midi);
+    }
+  };
+
+  const handleContainerKeyUp = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const matched = KEYBOARD_MAP.get(e.key.toLowerCase());
+    if (matched) {
+      e.preventDefault();
+      stopNote(matched.id);
+    }
+  };
+
+  const handleKeyPointerDown = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    key: PianoKeyDef
+  ) => {
+    if (!isSectionActive) return;
+    // Ignore non-primary mouse buttons
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    // Focus container without triggering mobile/desktop scroll jumps
+    pianoFocusRef.current?.focus({ preventScroll: true });
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unsupported
+    }
+
+    pointerToNoteRef.current.set(e.pointerId, key.id);
+    startNote(key.id, key.midi);
+  };
+
+  const releasePointerNote = (pointerId: number) => {
+    const noteId = pointerToNoteRef.current.get(pointerId);
+    if (!noteId) return;
+    pointerToNoteRef.current.delete(pointerId);
+    // Keep note sounding if another active pointer is still holding the same key
+    const stillHeld = Array.from(pointerToNoteRef.current.values()).includes(noteId);
+    if (!stillHeld) {
+      stopNote(noteId);
+    }
+  };
 
   const effectiveVolumePct = isMuted ? 0 : Math.round(volume * 100);
 
   return (
     <div className="border-t border-[#F4F1EA]/12 pt-5">
-      {/* Compact Synth Header & Master Volume */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
-          <span className="text-[#F4F1EA]">2-OCTAVE KEYS · C3–B4</span>
-          <span aria-hidden="true" className="text-[#E63B2E]">
+      {/* Compact Single-Line-Locked Synth Header & Master Volume (Zero vertical layout shift on press) */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
+          <span className="shrink-0 text-[#F4F1EA]">C3–B4</span>
+          <span aria-hidden="true" className="shrink-0 text-[#E63B2E]">
             ·
           </span>
-          <span>
+          <span className="truncate">
             {activeNoteIds.length > 0
-              ? `PLAYING: ${activeNoteIds.join(' ')}`
-              : 'KEYS: Z–M / Q–U OR TAP'}
+              ? `NOTE: ${activeNoteIds.slice(0, 3).join(' ')}`
+              : isPianoFocused
+                ? 'KEYS ACTIVE (Z–M / Q–U)'
+                : 'TAP PIANO TO PLAY'}
           </span>
         </div>
 
         {/* Simple Master Volume Control */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={onToggleMute}
             aria-label={isMuted ? 'Unmute piano audio' : 'Mute piano audio'}
-            className="inline-flex h-7 w-7 items-center justify-center border border-[#F4F1EA]/20 text-[#F4F1EA] transition-colors hover:border-[#E63B2E] hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+            className="inline-flex h-8 w-8 items-center justify-center border border-[#F4F1EA]/20 text-[#F4F1EA] transition-colors hover:border-[#E63B2E] hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
           >
             {isMuted || volume === 0 ? (
               <VolumeX className="h-3.5 w-3.5 text-[#E63B2E]" aria-hidden="true" />
@@ -274,88 +347,112 @@ export default function InteractivePiano({
         </div>
       </div>
 
-      {/* Horizontal-Scrollable Two-Octave Keyboard */}
-      <div className="overflow-x-auto pb-1 touch-pan-x">
-        <div
-          className="relative h-36 min-w-[616px] select-none border border-[#F4F1EA]/20 bg-[#0A0A0B]"
-          role="group"
-          aria-label="Interactive two-octave piano keyboard"
-        >
-          {/* 14 White Keys */}
-          <div className="grid h-full grid-cols-[repeat(14,minmax(0,1fr))]">
-            {WHITE_KEYS.map((key) => {
+      {/* Focus-Scoped Interactive Piano Container (No global window keydown!) */}
+      <div
+        ref={pianoFocusRef}
+        tabIndex={0}
+        role="group"
+        aria-label="Interactive two-octave piano keyboard. Focus this keyboard to play with computer keys Z to M and Q to U, or tap notes."
+        onFocus={() => setIsPianoFocused(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setIsPianoFocused(false);
+            stopAllNotes();
+          }
+        }}
+        onKeyDown={handleContainerKeyDown}
+        onKeyUp={handleContainerKeyUp}
+        className={`border transition-colors duration-150 focus-visible:outline-none ${
+          isPianoFocused
+            ? 'border-[#E63B2E]/80'
+            : 'border-[#F4F1EA]/20'
+        } bg-[#0A0A0B]`}
+      >
+        {/* Horizontal-Scrollable Two-Octave Keybed with Fixed Geometry */}
+        <div className="overflow-x-auto overscroll-x-contain">
+          <div className="relative h-36 min-w-[560px] select-none bg-[#0A0A0B]">
+            {/* 14 White Keys */}
+            <div className="grid h-full grid-cols-[repeat(14,minmax(0,1fr))]">
+              {WHITE_KEYS.map((key) => {
+                const isPressed = activeNoteIds.includes(key.id);
+                return (
+                  <button
+                    key={key.id}
+                    type="button"
+                    tabIndex={-1}
+                    aria-label={`Play ${key.note} (keyboard ${key.computerKey})`}
+                    aria-pressed={isPressed}
+                    onPointerDown={(e) => handleKeyPointerDown(e, key)}
+                    onPointerUp={(e) => releasePointerNote(e.pointerId)}
+                    onPointerCancel={(e) => releasePointerNote(e.pointerId)}
+                    onLostPointerCapture={(e) => releasePointerNote(e.pointerId)}
+                    onContextMenu={(e) => e.preventDefault()}
+                    style={{ touchAction: 'manipulation' }}
+                    className={`relative flex h-full select-none flex-col items-center justify-end border-r border-[#0A0A0B]/25 pb-2.5 transition-[background-color,box-shadow] duration-75 last:border-r-0 focus:outline-none ${
+                      isPressed
+                        ? 'bg-[#E63B2E] text-[#F4F1EA] shadow-[inset_0_3px_0_rgba(10,10,11,0.35)]'
+                        : 'bg-[#F3EFE6] text-[#0E0E10] shadow-[inset_0_-3px_0_rgba(10,10,11,0.14)] md:hover:bg-[#EAE4D7]'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none font-mono-tabular text-[10px] font-semibold ${
+                        isPressed ? 'text-[#F4F1EA]' : 'text-[#0E0E10]/55'
+                      }`}
+                    >
+                      {key.computerKey}
+                    </span>
+                    <span
+                      className={`pointer-events-none mt-0.5 font-mono-tabular text-[9px] ${
+                        isPressed ? 'text-[#F4F1EA]/90' : 'text-[#0E0E10]/40'
+                      }`}
+                    >
+                      {key.note}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* 10 Black Keys (Static geometry, zero position shifts on press) */}
+            {BLACK_KEYS.map((key) => {
               const isPressed = activeNoteIds.includes(key.id);
+              const leftPct = ((key.whiteIndex + 1) / 14) * 100;
+
               return (
                 <button
                   key={key.id}
                   type="button"
+                  tabIndex={-1}
                   aria-label={`Play ${key.note} (keyboard ${key.computerKey})`}
                   aria-pressed={isPressed}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    startNote(key.id, key.midi);
-                  }}
-                  onPointerUp={() => stopNote(key.id)}
-                  onPointerLeave={() => stopNote(key.id)}
-                  onPointerCancel={() => stopNote(key.id)}
-                  className={`relative flex h-full flex-col items-center justify-end border-r border-[#0A0A0B]/25 pb-2.5 transition-colors duration-75 last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E63B2E] ${
+                  style={{ left: `${leftPct}%`, width: '4.6%', touchAction: 'manipulation' }}
+                  onPointerDown={(e) => handleKeyPointerDown(e, key)}
+                  onPointerUp={(e) => releasePointerNote(e.pointerId)}
+                  onPointerCancel={(e) => releasePointerNote(e.pointerId)}
+                  onLostPointerCapture={(e) => releasePointerNote(e.pointerId)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className={`absolute top-0 z-20 flex h-[58%] -translate-x-1/2 select-none flex-col items-center justify-end border border-[#F4F1EA]/20 pb-2 transition-[background-color,box-shadow,border-color] duration-75 focus:outline-none ${
                     isPressed
-                      ? 'bg-[#E63B2E] text-[#F4F1EA]'
-                      : 'bg-[#F3EFE6] text-[#0E0E10] hover:bg-[#EAE4D7]'
+                      ? 'border-[#E63B2E] bg-[#E63B2E] text-[#F4F1EA] shadow-[inset_0_2px_0_rgba(10,10,11,0.4)]'
+                      : 'bg-[#141416] text-[#F4F1EA]/70 shadow-[inset_0_-2px_0_rgba(0,0,0,0.6)] md:hover:bg-[#1E1E22]'
                   }`}
                 >
-                  <span
-                    className={`font-mono-tabular text-[10px] font-semibold ${
-                      isPressed ? 'text-[#F4F1EA]' : 'text-[#0E0E10]/55'
-                    }`}
-                  >
+                  <span className="pointer-events-none font-mono-tabular text-[9px]">
                     {key.computerKey}
-                  </span>
-                  <span
-                    className={`mt-0.5 font-mono-tabular text-[9px] ${
-                      isPressed ? 'text-[#F4F1EA]/90' : 'text-[#0E0E10]/40'
-                    }`}
-                  >
-                    {key.note}
                   </span>
                 </button>
               );
             })}
           </div>
-
-          {/* 10 Black Keys */}
-          {BLACK_KEYS.map((key) => {
-            const isPressed = activeNoteIds.includes(key.id);
-            const leftPct = ((key.whiteIndex + 1) / 14) * 100;
-
-            return (
-              <button
-                key={key.id}
-                type="button"
-                aria-label={`Play ${key.note} (keyboard ${key.computerKey})`}
-                aria-pressed={isPressed}
-                style={{ left: `${leftPct}%`, width: '4.5%' }}
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  startNote(key.id, key.midi);
-                }}
-                onPointerUp={() => stopNote(key.id)}
-                onPointerLeave={() => stopNote(key.id)}
-                onPointerCancel={() => stopNote(key.id)}
-                className={`absolute top-0 z-20 flex h-[58%] -translate-x-1/2 flex-col items-center justify-end border border-[#F4F1EA]/20 pb-2 transition-colors duration-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E] ${
-                  isPressed
-                    ? 'border-[#E63B2E] bg-[#E63B2E] text-[#F4F1EA]'
-                    : 'bg-[#141416] text-[#F4F1EA]/70 hover:bg-[#1E1E22]'
-                }`}
-              >
-                <span className="font-mono-tabular text-[9px]">
-                  {key.computerKey}
-                </span>
-              </button>
-            );
-          })}
         </div>
+      </div>
+
+      {/* Subtle Scroll / Focus Hint */}
+      <div className="mt-2 flex items-center justify-between font-mono-tabular text-[10px] tracking-wider text-[#8E8C86]">
+        <span>SWIPE KEYBED ON SMALL SCREENS · MULTI-TOUCH READY</span>
+        <span className={isPianoFocused ? 'text-[#E63B2E]' : undefined}>
+          {isPianoFocused ? 'KEYBOARD FOCUS LOCKED' : 'CLICK KEYBOARD TO TYPE NOTES'}
+        </span>
       </div>
     </div>
   );

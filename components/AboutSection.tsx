@@ -10,14 +10,22 @@ import {
   StarburstCross,
 } from '@/components/EditorialGfx';
 
-export default function AboutSection() {
+import { ArrowLeft } from 'lucide-react';
+import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
+
+export default function AboutSection({ isFocused = false }: { isFocused?: boolean }) {
   const { about } = portfolioConfig;
+  const { exitFocusedMode, playClick } = usePortfolioExperience();
   const hasPortrait = about.portraitImageSrc.trim().length > 0;
 
   return (
     <section
       id="about"
-      className="relative w-full scroll-mt-16 overflow-hidden bg-[#F3EFE6] py-20 text-[#0E0E10] zine-grain-light md:py-32"
+      className={`relative w-full scroll-mt-20 overflow-hidden bg-[#F3EFE6] text-[#0E0E10] zine-grain-light ${
+        isFocused
+          ? 'flex min-h-[calc(100dvh-4.125rem)] flex-col justify-between py-6 md:py-8'
+          : 'py-20 md:py-32'
+      }`}
     >
       {/* Subtle Experimental Halftone Screentone Margin Strips */}
       <div
@@ -288,9 +296,17 @@ export default function AboutSection() {
         </div>
       </div>
 
-      <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10">
+      <div
+        className={`relative z-10 mx-auto w-full max-w-[1440px] px-5 sm:px-6 md:px-10 ${
+          isFocused ? 'flex flex-1 flex-col justify-between' : ''
+        }`}
+      >
         {/* Section Kicker */}
-        <div className="mb-12 flex flex-wrap items-center justify-between gap-3 border-b border-[#0E0E10]/15 pb-4 md:mb-14">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 border-b border-[#0E0E10]/15 pb-4 ${
+            isFocused ? 'mb-5' : 'mb-12 md:mb-14'
+          }`}
+        >
           <div className="flex items-center gap-3">
             <h2 className="font-bitmap text-2xl tracking-tight text-[#0E0E10] md:text-3xl">
               {about.sectionTitle}
@@ -302,17 +318,27 @@ export default function AboutSection() {
           </span>
         </div>
 
-        <div className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
+        <div
+          className={`relative grid grid-cols-1 items-center lg:grid-cols-12 ${
+            isFocused ? 'my-auto gap-8 lg:gap-12' : 'gap-12 lg:gap-16'
+          }`}
+        >
           <OrbitSwoosh className="pointer-events-none absolute -top-8 left-[36%] hidden h-36 w-56 text-[#0E0E10] opacity-50 lg:block" />
           {/* Left Column: Clean Editorial Portrait Frame with Mask Reveal */}
           <motion.div
             initial={{ opacity: 0, y: 20, clipPath: 'inset(6% 0% 0% 0%)' }}
             whileInView={{ opacity: 1, y: 0, clipPath: 'inset(0% 0% 0% 0%)' }}
-            viewport={{ once: true, margin: '-80px' }}
-            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
             className="relative lg:col-span-5"
           >
-            <div className="relative mx-auto max-w-[360px] border border-[#0E0E10]/20 bg-[#F3EFE6] p-3 sm:max-w-[385px] lg:mx-0">
+            <div
+              className={`relative mx-auto border border-[#0E0E10]/20 bg-[#F3EFE6] p-3 lg:mx-0 ${
+                isFocused
+                  ? 'max-w-[230px] sm:max-w-[260px] lg:max-w-[300px]'
+                  : 'max-w-[360px] sm:max-w-[385px]'
+              }`}
+            >
               {/* Vermilion Registration & Crop Marks */}
               <span
                 aria-hidden="true"
@@ -397,8 +423,8 @@ export default function AboutSection() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-80px' }}
-            transition={{ duration: 0.55, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             className="flex flex-col justify-between lg:col-span-7 lg:pl-6"
           >
             <div>
@@ -420,7 +446,13 @@ export default function AboutSection() {
                 ))}
               </h3>
 
-              <div className="mt-9 max-w-[56ch] space-y-6 text-base leading-[1.74] tracking-[0.012em] [word-spacing:0.03em] text-[#0E0E10]/85 md:text-[17px]">
+              <div
+                className={`max-w-[56ch] text-base tracking-[0.012em] [word-spacing:0.03em] text-[#0E0E10]/85 md:text-[17px] ${
+                  isFocused
+                    ? 'mt-5 space-y-4 leading-[1.65]'
+                    : 'mt-9 space-y-6 leading-[1.74]'
+                }`}
+              >
                 {about.paragraphs.map((para, idx) => (
                   <p key={idx}>{para}</p>
                 ))}
@@ -428,7 +460,11 @@ export default function AboutSection() {
             </div>
 
             {/* Discreet Closing Microcopy with Thin Horizontal Divider & Graphic Starburst */}
-            <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[#0E0E10]/15 pt-5 md:mt-12">
+            <div
+              className={`flex flex-wrap items-center justify-between gap-4 border-t border-[#0E0E10]/15 pt-4 ${
+                isFocused ? 'mt-6' : 'mt-10 md:mt-12 md:pt-5'
+              }`}
+            >
               <p className="inline-flex items-center gap-2 font-mono-tabular text-xs tracking-widest text-[#0E0E10]/65">
                 <SparkleBurst className="h-3.5 w-3.5 shrink-0 text-[#E63B2E]" />
                 <span>{about.closingMicrocopy}</span>
@@ -437,6 +473,23 @@ export default function AboutSection() {
             </div>
           </motion.div>
         </div>
+
+        {isFocused && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#0E0E10]/15 pt-3 font-mono-tabular text-[11px] text-[#0E0E10]/65">
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                exitFocusedMode();
+              }}
+              className="inline-flex items-center gap-1.5 transition-colors hover:text-[#E63B2E]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>ESC · RETURN TO FREE SCROLL</span>
+            </button>
+            <span>PROFILE // ANNUR MUSTHOFA</span>
+          </div>
+        )}
       </div>
     </section>
   );

@@ -18,6 +18,7 @@ export default function LatestProjectSection() {
   const containerRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const [enableParallax, setEnableParallax] = useState(false);
+  const [isMarqueeInView, setIsMarqueeInView] = useState(true);
   const [activeHint, setActiveHint] = useState<'live' | 'repo' | null>(null);
 
   useEffect(() => {
@@ -27,6 +28,19 @@ export default function LatestProjectSection() {
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
   }, [prefersReducedMotion]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setIsMarqueeInView(entries[0]?.isIntersecting ?? true);
+      },
+      { threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -42,11 +56,15 @@ export default function LatestProjectSection() {
     <section
       id="work"
       ref={containerRef}
-      className="w-full scroll-mt-16 overflow-hidden bg-[#F3EFE6] pb-20 pt-8 text-[#0E0E10] zine-grain-light md:pb-32 md:pt-14"
+      data-cursor-mode="work"
+      className="w-full scroll-mt-20 overflow-hidden bg-[#F3EFE6] pb-20 pt-8 text-[#0E0E10] zine-grain-light md:pb-32 md:pt-14"
     >
-      {/* Full-Width Seamless Bitmap Marquee */}
+      {/* Full-Width Seamless Bitmap Marquee (pauses off-screen) */}
       <div className="border-y border-[#0E0E10]/20 bg-[#F3EFE6] py-4 md:py-7">
-        <div className="animate-marquee items-center">
+        <div
+          className="animate-marquee items-center"
+          style={isMarqueeInView ? undefined : { animationPlayState: 'paused' }}
+        >
           {[0, 1, 2, 3].map((dup) => (
             <div key={dup} className="flex items-center">
               <span className="font-bitmap text-3xl tracking-tight text-[#0E0E10] sm:text-5xl md:text-7xl">

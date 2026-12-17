@@ -25,7 +25,7 @@ export default function MagneticWrapper({
   const ref = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const [canHover, setCanHover] = useState(false);
-  const { playClick } = usePortfolioExperience();
+  const { playClick, playHover } = usePortfolioExperience();
 
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
@@ -39,6 +39,12 @@ export default function MagneticWrapper({
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
   }, [prefersReducedMotion]);
+
+  const handlePointerEnter = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse') {
+      playHover();
+    }
+  };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!canHover || e.pointerType !== 'mouse' || !ref.current) return;
@@ -59,6 +65,7 @@ export default function MagneticWrapper({
       ref={ref}
       style={canHover ? { x, y } : undefined}
       whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+      onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onClick={() => {

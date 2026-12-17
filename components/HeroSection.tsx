@@ -15,25 +15,23 @@ import { portfolioConfig } from '@/lib/portfolio-config';
 import heroMascotCleanImg from '@/src/assets/images/hero_mascot_clean_1797439428942.jpg';
 import {
   ChevronStreak,
-  CutoutStamp,
   DoodleCrossCluster,
   OrbitSwoosh,
   SparkleBurst,
 } from '@/components/EditorialGfx';
-import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
-const SPOTLIGHT_RADIUS = 46;
+const SPOTLIGHT_RADIUS = 36;
 
 const MUSTHOFA_SCRIPT_VARIANTS = [
   {
     key: 'sacramento',
     className:
-      'font-script-sacramento font-normal italic text-[1.12em] tracking-[0.01em]',
+      'font-script-sacramento font-normal italic text-[1.10em] tracking-[0.01em]',
   },
   {
     key: 'allura',
     className:
-      'font-script-allura font-normal italic text-[1.08em] tracking-[0.01em]',
+      'font-script-allura font-normal italic text-[1.06em] tracking-[0.01em]',
   },
   {
     key: 'parisienne',
@@ -44,7 +42,6 @@ const MUSTHOFA_SCRIPT_VARIANTS = [
 
 export default function HeroSection() {
   const { identity, hero } = portfolioConfig;
-  const { navigateToSection } = usePortfolioExperience();
   const annurRef = useRef<HTMLSpanElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const [canHover, setCanHover] = useState(false);
@@ -61,12 +58,12 @@ export default function HeroSection() {
   const gfxX = useSpring(gfxRawX, { stiffness: 140, damping: 24 });
   const gfxY = useSpring(gfxRawY, { stiffness: 140, damping: 24 });
 
-  const springX = useSpring(rawX, { stiffness: 520, damping: 40, mass: 0.28 });
-  const springY = useSpring(rawY, { stiffness: 520, damping: 40, mass: 0.28 });
+  const springX = useSpring(rawX, { stiffness: 560, damping: 42, mass: 0.24 });
+  const springY = useSpring(rawY, { stiffness: 560, damping: 42, mass: 0.24 });
   const springRadius = useSpring(rawRadius, {
-    stiffness: 380,
-    damping: 32,
-    mass: 0.35,
+    stiffness: 420,
+    damping: 34,
+    mass: 0.3,
   });
 
   const vermilionClip = useMotionTemplate`circle(${springRadius}px at ${springX}px ${springY}px)`;
@@ -93,7 +90,7 @@ export default function HeroSection() {
       setActiveFontIdx(
         (prev) => (prev + 1) % MUSTHOFA_SCRIPT_VARIANTS.length
       );
-    }, 4500);
+    }, 2400);
     return () => window.clearInterval(intervalId);
   }, [prefersReducedMotion]);
 
@@ -146,7 +143,7 @@ export default function HeroSection() {
     <section
       id="top"
       onPointerMove={handleHeroPointerMove}
-      className="relative min-h-[calc(100vh-4rem)] w-full overflow-hidden bg-[#0A0A0B] text-[#F4F1EA] zine-grain"
+      className="relative min-h-[calc(100vh-4rem)] w-full scroll-mt-20 overflow-hidden bg-[#0A0A0B] text-[#F4F1EA] zine-grain"
     >
       {/* Subtle 6-string horizontal acoustic/editorial rhythm lines */}
       <div
@@ -187,12 +184,9 @@ export default function HeroSection() {
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-[#F4F1EA]/12 pb-4 sm:gap-4 sm:pb-5"
         >
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="font-mono-tabular text-[11px] tracking-wider text-[#8E8C86] sm:text-xs">
-              {hero.kicker}
-            </p>
-            <CutoutStamp code="VOL.01" label="GFX EDITION" />
-          </div>
+          <p className="font-mono-tabular text-[11px] tracking-wider text-[#8E8C86] sm:text-xs">
+            {hero.kicker}
+          </p>
           <div className="flex items-center gap-3 font-mono-tabular text-[11px] text-[#8E8C86] sm:text-xs">
             <span>{identity.location}</span>
             <span aria-hidden="true" className="text-[#E63B2E]">
@@ -207,7 +201,7 @@ export default function HeroSection() {
           {/* Left Typographic Anchor */}
           <div className="lg:col-span-8">
             <h1 className="max-w-full select-none text-[clamp(2.35rem,7.5vw,7.25rem)] leading-[1.02] text-[#F4F1EA]">
-              {/* Line 1: ANNUR — Identical Sans Typography with Vermilion Fill Inside Small Cursor Circle */}
+              {/* Line 1: ANNUR — Identical Sans Typography with Vermilion Circle Clipped Inside Letters */}
               <motion.span
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -238,7 +232,7 @@ export default function HeroSection() {
                 </span>
               </motion.span>
 
-              {/* Line 2: Musthofa — Staggered Right Offset + 4.5s Calligraphic Crossfade + Inline Vermilion Dot */}
+              {/* Line 2: Musthofa — Staggered Right Offset + Locked-Baseline 2.4s Crossfade + Inline Vermilion Dot */}
               <motion.span
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -247,39 +241,52 @@ export default function HeroSection() {
                   delay: 0.08,
                   ease: [0.16, 1, 0.3, 1],
                 }}
-                className="mt-1 flex min-h-[1.24em] items-baseline pl-[0.35em] sm:pl-[0.55em] md:pl-[0.72em]"
+                className="mt-1 flex h-[1.28em] items-baseline pl-[0.35em] sm:pl-[0.55em] md:pl-[0.72em]"
               >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={activeScriptVariant.key}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{
-                      duration: prefersReducedMotion ? 0 : 0.24,
-                      ease: 'easeInOut',
-                    }}
-                    className="inline-flex items-baseline"
-                  >
-                    <span
-                      className={`whitespace-nowrap pr-1 leading-[1.15] text-[#F4F1EA] ${activeScriptVariant.className}`}
+                <span className="inline-grid items-baseline">
+                  <AnimatePresence initial={false}>
+                    <motion.span
+                      key={activeScriptVariant.key}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{
+                        duration: prefersReducedMotion ? 0 : 0.22,
+                        ease: 'easeInOut',
+                      }}
+                      className="col-start-1 row-start-1 inline-flex items-baseline"
                     >
-                      {secondLine}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="ml-2 inline-block h-2.5 w-2.5 shrink-0 bg-[#E63B2E] sm:ml-3 md:h-3.5 md:w-3.5"
-                    />
-                  </motion.span>
-                </AnimatePresence>
+                      <span
+                        className={`whitespace-nowrap pr-1 leading-[1.15] text-[#F4F1EA] ${activeScriptVariant.className}`}
+                      >
+                        {secondLine}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="ml-2 inline-block h-2.5 w-2.5 shrink-0 bg-[#E63B2E] sm:ml-3 md:h-3.5 md:w-3.5"
+                      />
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
               </motion.span>
             </h1>
+
+            {/* Small Japanese Editorial Typographic Accent */}
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.45, delay: 0.22 }}
+              className="mt-3 inline-flex items-center gap-2.5 font-jp text-xs tracking-[0.22em] text-[#8E8C86] sm:text-[13px]"
+            >
+              <span aria-hidden="true" className="inline-block h-px w-5 bg-[#E63B2E]/70" />
+              <span>アンヌル・ムストファ</span>
+            </motion.p>
 
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-12"
+              className="mt-7 grid grid-cols-1 gap-6 md:grid-cols-12"
             >
               <p className="max-w-xl text-base leading-relaxed text-[#C9C5BC] md:col-span-7 md:text-lg">
                 {hero.introStatement}
@@ -373,9 +380,12 @@ export default function HeroSection() {
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               e.preventDefault();
-              navigateToSection('#about');
+              document.getElementById('about')?.scrollIntoView({
+                behavior: prefersReducedMotion ? 'auto' : 'smooth',
+                block: 'start',
+              });
             }}
-            data-cursor-label="GO"
+            data-cursor-label="SCROLL"
             className="group inline-flex items-center gap-2 font-mono-tabular text-xs tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
           >
             <ChevronStreak className="hidden h-3.5 w-10 text-[#E63B2E] sm:block" />

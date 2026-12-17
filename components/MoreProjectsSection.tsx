@@ -18,7 +18,10 @@ export default function MoreProjectsSection() {
   };
 
   return (
-    <section className="w-full bg-[#0A0A0B] py-20 text-[#F4F1EA] zine-grain md:py-32">
+    <section
+      data-cursor-mode="work"
+      className="w-full bg-[#0A0A0B] py-20 text-[#F4F1EA] zine-grain md:py-32"
+    >
       <div className="mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10">
         {/* Section Heading */}
         <div className="mb-12 grid grid-cols-1 gap-6 border-b border-[#F4F1EA]/12 pb-6 md:mb-16 md:grid-cols-12 md:items-end">

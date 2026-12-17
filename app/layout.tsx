@@ -6,6 +6,7 @@ import {
   Allura,
   Parisienne,
   IBM_Plex_Mono,
+  Noto_Sans_JP,
 } from 'next/font/google';
 import './globals.css';
 
@@ -51,6 +52,13 @@ const ibmPlexMono = IBM_Plex_Mono({
   display: 'swap',
 });
 
+const notoSansJp = Noto_Sans_JP({
+  weight: ['400', '500'],
+  preload: false,
+  variable: '--font-jp',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
   title: 'AIKO — Annur Musthofa · Creative Developer, Photographer & Musician',
   description:
@@ -77,7 +85,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${pixelifySans.variable} ${plusJakarta.variable} ${sacramento.variable} ${allura.variable} ${parisienne.variable} ${ibmPlexMono.variable}`}
+      className={`${pixelifySans.variable} ${plusJakarta.variable} ${sacramento.variable} ${allura.variable} ${parisienne.variable} ${ibmPlexMono.variable} ${notoSansJp.variable}`}
     >
       <body
         suppressHydrationWarning
