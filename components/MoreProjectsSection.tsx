@@ -5,6 +5,7 @@ import { ArrowUpRight, Plus, Minus } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
 import ProjectMediaFrame from '@/components/ProjectMediaFrame';
+import { JapaneseZineStamp } from '@/components/EditorialMotifs';
 
 export default function MoreProjectsSection() {
   const { moreProjects } = portfolioConfig;
@@ -17,18 +18,19 @@ export default function MoreProjectsSection() {
   };
 
   return (
-    <section className="w-full bg-[#0A0A0B] py-24 text-[#F4F1EA] zine-grain md:py-32">
-      <div className="mx-auto max-w-[1440px] px-6 md:px-10">
+    <section className="w-full bg-[#0A0A0B] py-20 text-[#F4F1EA] zine-grain md:py-32">
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10">
         {/* Section Heading */}
-        <div className="mb-16 grid grid-cols-1 gap-6 border-b border-[#F4F1EA]/12 pb-6 md:grid-cols-12 md:items-end">
-          <div className="inline-flex items-baseline gap-3 md:col-span-7">
-            <h2 className="font-bitmap text-4xl tracking-tight text-[#F4F1EA] md:text-6xl">
+        <div className="mb-12 grid grid-cols-1 gap-6 border-b border-[#F4F1EA]/12 pb-6 md:mb-16 md:grid-cols-12 md:items-end">
+          <div className="flex flex-wrap items-baseline gap-3 md:col-span-7">
+            <h2 className="font-bitmap text-3xl tracking-tight text-[#F4F1EA] sm:text-4xl md:text-6xl">
               {moreProjects.sectionTitle}
             </h2>
             <span
               aria-hidden="true"
               className="inline-block h-2.5 w-2.5 bg-[#E63B2E]"
             />
+            <JapaneseZineStamp kanji="実験作" label="ARCHIVE" />
           </div>
           <p className="text-sm leading-relaxed text-[#8E8C86] md:col-span-5">
             {moreProjects.sectionIntro}
@@ -58,17 +60,21 @@ export default function MoreProjectsSection() {
             return (
               <motion.article
                 key={project.id}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, y: 20, clipPath: 'inset(6% 0% 0% 0%)' }}
+                whileInView={{ opacity: 1, y: 0, clipPath: 'inset(0% 0% 0% 0%)' }}
                 viewport={{ once: true, margin: '-80px' }}
                 transition={{
-                  duration: 0.5,
+                  duration: 0.55,
                   delay: (idx % 2) * 0.1,
                   ease: [0.16, 1, 0.3, 1],
                 }}
                 className={`group ${colSpanClass} ${staggerOffsetClass}`}
               >
-                <div className={isPortrait ? 'max-w-[360px]' : 'w-full'}>
+                <div
+                  className={
+                    isPortrait ? 'mx-auto max-w-[320px] sm:max-w-[360px] md:mx-0' : 'w-full'
+                  }
+                >
                   <button
                     type="button"
                     onClick={() => toggleProject(project.id)}

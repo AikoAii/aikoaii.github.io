@@ -1,4 +1,6 @@
 import MotionProvider from '@/components/MotionProvider';
+import IntroCurtain from '@/components/IntroCurtain';
+import CustomCursor from '@/components/CustomCursor';
 import Header from '@/components/Header';
 import HeroSection from '@/components/HeroSection';
 import AboutSection from '@/components/AboutSection';
@@ -12,7 +14,9 @@ import ContactFooter from '@/components/ContactFooter';
 export default function HomePage() {
   return (
     <MotionProvider>
-      <div className="min-h-screen w-full bg-[#0A0A0B] text-[#F4F1EA]">
+      <div className="min-h-screen w-full overflow-x-clip bg-[#0A0A0B] text-[#F4F1EA]">
+        <IntroCurtain />
+        <CustomCursor />
         <Header />
         <main>
           <HeroSection />

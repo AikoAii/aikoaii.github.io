@@ -5,6 +5,7 @@ import { Play, Pause, ArrowUpRight, Disc3, AudioWaveform } from 'lucide-react';
 import { motion } from 'motion/react';
 import { portfolioConfig, type MusicTrackItem } from '@/lib/portfolio-config';
 import InteractivePiano from '@/components/InteractivePiano';
+import { JapaneseZineStamp } from '@/components/EditorialMotifs';
 
 // Static editorial waveform profile displayed when audio and keyboard are idle
 const STATIC_WAVEFORM_BARS = [
@@ -316,9 +317,9 @@ export default function SoundNotesSection() {
   return (
     <section
       id="sound"
-      className="relative w-full border-t border-[#F4F1EA]/12 bg-[#0A0A0B] py-20 text-[#F4F1EA] zine-grain md:py-24"
+      className="relative w-full scroll-mt-16 overflow-hidden border-t border-[#F4F1EA]/12 bg-[#0A0A0B] py-20 text-[#F4F1EA] zine-grain md:py-24"
     >
-      <div className="mx-auto max-w-[1440px] px-6 md:px-10">
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10">
         {/* Guitar-String Header Rule with Fret Marker */}
         <div className="relative mb-9">
           <div className="flex flex-col gap-[5px]" aria-hidden="true">
@@ -346,9 +347,12 @@ export default function SoundNotesSection() {
               <span aria-hidden="true">·</span>
               <span>{music.tuning}</span>
             </div>
-            <h2 className="mt-2.5 font-bitmap text-3xl tracking-tight text-[#F4F1EA] md:text-5xl">
-              {music.sectionTitle}
-            </h2>
+            <div className="mt-2.5 flex flex-wrap items-baseline gap-3">
+              <h2 className="font-bitmap text-3xl tracking-tight text-[#F4F1EA] md:text-5xl">
+                {music.sectionTitle}
+              </h2>
+              <JapaneseZineStamp kanji="音楽 · 実験" />
+            </div>
           </div>
 
           <div className="flex flex-col justify-between gap-3 lg:col-span-6 lg:items-end lg:text-right">
@@ -381,7 +385,7 @@ export default function SoundNotesSection() {
           className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12"
         >
           {/* Left: Original Track List (2–3 Slots) */}
-          <div className="border border-[#F4F1EA]/15 bg-[#111113] p-5 lg:col-span-5">
+          <div className="min-w-0 border border-[#F4F1EA]/15 bg-[#111113] p-4 sm:p-5 lg:col-span-5">
             <div className="mb-4 flex items-center justify-between border-b border-[#F4F1EA]/12 pb-3 font-mono-tabular text-[11px] tracking-wider">
               <span className="text-[#F4F1EA]">ORIGINAL TRACKS · TAPE LOG</span>
               <span className="text-[#E63B2E]">{music.tracks.length} SLOTS</span>
@@ -429,7 +433,7 @@ export default function SoundNotesSection() {
                                 : `Play ${track.title}`
                               : `${track.title} awaiting audio file`
                           }
-                          className={`inline-flex h-8 w-8 items-center justify-center border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E] ${
+                          className={`inline-flex h-10 w-10 items-center justify-center border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E] ${
                             isThisPlaying
                               ? 'border-[#E63B2E] bg-[#E63B2E] text-[#F4F1EA]'
                               : hasSrc
@@ -473,7 +477,7 @@ export default function SoundNotesSection() {
           </div>
 
           {/* Right: Waveform Visualizer + Two-Octave Interactive Piano */}
-          <div className="border border-[#F4F1EA]/15 bg-[#111113] p-5 lg:col-span-7">
+          <div className="min-w-0 border border-[#F4F1EA]/15 bg-[#111113] p-4 sm:p-5 lg:col-span-7">
             {/* Waveform Header */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F4F1EA]/12 pb-3">
               <div className="flex items-center gap-2.5">

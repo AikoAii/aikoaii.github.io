@@ -5,6 +5,12 @@ import { Copy, Check, ArrowUpRight, Mail } from 'lucide-react';
 import { motion } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
 import CatRunnerGame from '@/components/CatRunnerGame';
+import MagneticWrapper from '@/components/MagneticWrapper';
+import {
+  GununganWatermark,
+  JapaneseZineStamp,
+  KawungSeal,
+} from '@/components/EditorialMotifs';
 
 export default function ContactFooter() {
   const { identity, contact } = portfolioConfig;
@@ -16,7 +22,6 @@ export default function ContactFooter() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback copy for restricted clipboard environments
       try {
         const tempInput = document.createElement('input');
         tempInput.value = identity.email;
@@ -36,7 +41,7 @@ export default function ContactFooter() {
     <section
       id="contact"
       aria-labelledby="contact-heading"
-      className="relative flex min-h-screen w-full scroll-mt-16 flex-col justify-between overflow-hidden border-t border-[#F4F1EA]/20 bg-[#0A0A0B] pb-10 pt-24 text-[#F4F1EA] zine-grain md:pt-28"
+      className="relative flex min-h-screen w-full scroll-mt-16 flex-col justify-between overflow-hidden border-t border-[#F4F1EA]/20 bg-[#0A0A0B] pb-10 pt-20 text-[#F4F1EA] zine-grain md:pt-28"
     >
       {/* Subtle Top Vermilion Section Boundary Accent */}
       <div
@@ -44,13 +49,22 @@ export default function ContactFooter() {
         className="pointer-events-none absolute left-0 top-0 h-[2px] w-24 bg-[#E63B2E]"
       />
 
-      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-6 md:px-10">
+      {/* Subtle Indonesian Gunungan Architectural Silhouette (Low-Opacity Background) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-12 right-6 hidden select-none lg:block"
+      >
+        <GununganWatermark className="h-80 w-56 text-[#F4F1EA]" />
+      </div>
+
+      <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-5 sm:px-6 md:px-10">
         {/* Top Editorial Meta Strip */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F4F1EA]/12 pb-5 font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#E63B2E]">05</span>
             <span aria-hidden="true">·</span>
             <span className="text-[#F4F1EA]">CONTACT</span>
+            <JapaneseZineStamp kanji="連絡 · 終" />
           </div>
           <div className="flex items-center gap-3">
             <span>{identity.availability}</span>
@@ -67,13 +81,13 @@ export default function ContactFooter() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-80px' }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="my-auto grid grid-cols-1 items-center gap-12 py-14 lg:grid-cols-12 lg:gap-12"
+          className="my-auto grid grid-cols-1 items-center gap-10 py-10 sm:py-14 lg:grid-cols-12 lg:gap-12"
         >
           {/* Left: Dominant Contact Headline, Copy & Email Actions */}
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <h2
               id="contact-heading"
-              className="text-balance font-bitmap text-4xl leading-[1.02] tracking-tight text-[#F4F1EA] sm:text-5xl md:text-6xl lg:text-7xl"
+              className="text-balance font-bitmap text-3xl leading-[1.04] tracking-tight text-[#F4F1EA] sm:text-5xl md:text-6xl lg:text-7xl"
             >
               {contact.headline}
             </h2>
@@ -95,35 +109,39 @@ export default function ContactFooter() {
               </a>
             </div>
 
-            {/* Primary Email Actions: Send Email & Copy Email */}
+            {/* Magnetic Primary Email Actions: Send Email & Copy Email */}
             <div className="mt-7 flex flex-wrap items-center gap-3.5">
-              <a
-                href={`mailto:${identity.email}`}
-                className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border border-[#E63B2E] bg-[#E63B2E] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:bg-[#F4F1EA] hover:border-[#F4F1EA] hover:text-[#0A0A0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
-              >
-                <Mail className="h-4 w-4" aria-hidden="true" />
-                <span>Send Email</span>
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </a>
+              <MagneticWrapper>
+                <a
+                  href={`mailto:${identity.email}`}
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border border-[#E63B2E] bg-[#E63B2E] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#F4F1EA] hover:bg-[#F4F1EA] hover:text-[#0A0A0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <span>Send Email</span>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </MagneticWrapper>
 
-              <button
-                type="button"
-                onClick={handleCopyEmail}
-                aria-label="Copy email address"
-                className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border border-[#F4F1EA]/25 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-4 w-4 text-[#E63B2E]" aria-hidden="true" />
-                    <span>Email Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4" aria-hidden="true" />
-                    <span>Copy Email</span>
-                  </>
-                )}
-              </button>
+              <MagneticWrapper>
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  aria-label="Copy email address"
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border border-[#F4F1EA]/25 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-4 w-4 text-[#E63B2E]" aria-hidden="true" />
+                      <span>Email Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                      <span>Copy Email</span>
+                    </>
+                  )}
+                </button>
+              </MagneticWrapper>
             </div>
 
             {/* Social Links Strip */}
@@ -138,7 +156,7 @@ export default function ContactFooter() {
                     href={social.href}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[#C9C5BC] transition-colors duration-200 hover:text-[#E63B2E]"
+                    className="inline-flex min-h-[36px] items-center gap-1 text-[#C9C5BC] transition-colors duration-200 hover:text-[#E63B2E]"
                   >
                     <span>{social.label}</span>
                     <ArrowUpRight
@@ -152,12 +170,12 @@ export default function ContactFooter() {
           </div>
 
           {/* Right: Compact Japanese Indie Pixel-Art Cat Runner */}
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <CatRunnerGame />
           </div>
         </motion.div>
 
-        {/* Minimal Editorial Footer */}
+        {/* Minimal Editorial Footer with Subtle Batik Kawung Colophon Seal */}
         <footer className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#F4F1EA]/12 pt-6 font-mono-tabular text-xs text-[#8E8C86]">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#F4F1EA]">
@@ -169,9 +187,12 @@ export default function ContactFooter() {
             <span>{identity.location}</span>
           </div>
 
-          <span className="text-[11px] tracking-wider text-[#8E8C86]/80">
-            {portfolioConfig.navigation.brandLabel} · END OF ISSUE
-          </span>
+          <div className="flex items-center gap-3">
+            <KawungSeal className="h-5 w-5 text-[#F4F1EA]" />
+            <span className="text-[11px] tracking-wider text-[#8E8C86]/85">
+              {portfolioConfig.navigation.brandLabel} · END OF ISSUE
+            </span>
+          </div>
         </footer>
       </div>
     </section>

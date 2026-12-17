@@ -2,6 +2,14 @@
 
 import { motion } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
+import { JapaneseZineStamp } from '@/components/EditorialMotifs';
+
+const ROW_JP_LABELS: Record<string, string> = {
+  '01': '開発',
+  '02': '遊戯',
+  '03': '写真',
+  '04': '音楽',
+};
 
 export default function ServicesSection() {
   const { services } = portfolioConfig;
@@ -9,12 +17,12 @@ export default function ServicesSection() {
   return (
     <section
       id="services"
-      className="relative w-full bg-[#0A0A0B] py-24 text-[#F4F1EA] zine-grain md:py-32"
+      className="relative w-full scroll-mt-16 bg-[#0A0A0B] py-20 text-[#F4F1EA] zine-grain md:py-32"
     >
-      <div className="mx-auto max-w-[1440px] px-6 md:px-10">
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10">
         {/* Section Header */}
-        <div className="mb-14 flex flex-wrap items-baseline justify-between gap-4 border-b border-[#F4F1EA]/12 pb-5">
-          <div className="inline-flex items-baseline gap-3">
+        <div className="mb-12 flex flex-wrap items-baseline justify-between gap-4 border-b border-[#F4F1EA]/12 pb-5 md:mb-14">
+          <div className="flex flex-wrap items-baseline gap-3">
             <h2 className="font-bitmap text-3xl tracking-tight text-[#F4F1EA] md:text-5xl">
               {services.sectionTitle}
             </h2>
@@ -22,6 +30,7 @@ export default function ServicesSection() {
               aria-hidden="true"
               className="inline-block h-2.5 w-2.5 bg-[#E63B2E]"
             />
+            <JapaneseZineStamp kanji="開発 · 実験" />
           </div>
           <span className="font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
             02 · {services.sectionSubtitle.toUpperCase()}
@@ -41,26 +50,34 @@ export default function ServicesSection() {
                 delay: idx * 0.06,
                 ease: [0.16, 1, 0.3, 1],
               }}
-              className="group relative grid grid-cols-1 gap-5 py-8 transition-colors duration-200 hover:bg-[#121215] md:grid-cols-12 md:items-start md:gap-8 md:px-4 md:py-10"
+              className="group relative grid grid-cols-1 gap-4 py-7 transition-colors duration-200 hover:bg-[#121215] md:grid-cols-12 md:items-start md:gap-8 md:px-4 md:py-10"
             >
               {/* Subtle Vermilion Hover Accent Line */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 top-0 h-[1px] w-full origin-left scale-x-0 bg-[#E63B2E]/60 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100"
+                className="pointer-events-none absolute left-0 top-0 h-[1px] w-full origin-left scale-x-0 bg-[#E63B2E]/70 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100"
               />
 
-              {/* Number & Asymmetric Category Title */}
-              <div className="flex items-baseline gap-5 md:col-span-5">
-                <span className="font-mono-tabular text-sm font-medium text-[#8E8C86] transition-colors duration-200 group-hover:text-[#E63B2E]">
-                  {item.index}.
-                </span>
+              {/* Number, Japanese Kanji Tag & Category Title */}
+              <div className="flex items-baseline gap-4 md:col-span-5 md:gap-5">
+                <div className="flex shrink-0 items-baseline gap-2">
+                  <span className="font-mono-tabular text-sm font-medium text-[#8E8C86] transition-colors duration-200 group-hover:text-[#E63B2E]">
+                    {item.index}.
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="font-jp text-[11px] text-[#8E8C86]/65 transition-colors duration-200 group-hover:text-[#E63B2E]"
+                  >
+                    {ROW_JP_LABELS[item.index] ?? ''}
+                  </span>
+                </div>
                 <h3 className="text-balance text-xl font-semibold tracking-tight text-[#F4F1EA] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-1.5 md:text-2xl">
                   {item.title}
                 </h3>
               </div>
 
               {/* Honest Natural Description */}
-              <p className="max-w-[46ch] text-sm leading-[1.7] text-[#A8A49C] transition-colors duration-200 group-hover:text-[#D9D5CC] md:col-span-4 md:text-[15px]">
+              <p className="max-w-[48ch] text-sm leading-[1.7] text-[#A8A49C] transition-colors duration-200 group-hover:text-[#D9D5CC] md:col-span-4 md:text-[15px]">
                 {item.summary}
               </p>
 

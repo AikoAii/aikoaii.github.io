@@ -2,13 +2,21 @@
 
 import Image from 'next/image';
 import { motion } from 'motion/react';
-import { portfolioConfig } from '@/lib/portfolio-config';
+import { portfolioConfig, type JournalGfxTheme } from '@/lib/portfolio-config';
 import JournalEditorialGfx from '@/components/JournalEditorialGfx';
+import { JapaneseZineStamp } from '@/components/EditorialMotifs';
 
 const photoAspectMap: Record<'3:4' | '4:3' | '16:10', string> = {
   '3:4': 'aspect-[3/4]',
   '4:3': 'aspect-[4/3]',
   '16:10': 'aspect-[16/10]',
+};
+
+const THEME_JP_TAG: Record<JournalGfxTheme, string> = {
+  urban: '都市',
+  landscape: '風景',
+  everyday: '日常',
+  human: '人物',
 };
 
 export default function VisualJournalSection() {
@@ -21,22 +29,29 @@ export default function VisualJournalSection() {
   return (
     <section
       id="journal"
-      className="w-full bg-[#F3EFE6] py-24 text-[#0E0E10] zine-grain-light md:py-32"
+      className="relative w-full scroll-mt-16 overflow-hidden bg-[#F3EFE6] py-20 text-[#0E0E10] zine-grain-light md:py-32"
     >
-      <div className="mx-auto max-w-[1440px] px-6 md:px-10">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 kawung-mesh-light opacity-70"
+      />
+      <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10">
         {/* Contact-Sheet Zine Header */}
-        <div className="mb-14 grid grid-cols-1 gap-6 border-b border-[#0E0E10]/20 pb-6 md:grid-cols-12 md:items-end">
+        <div className="mb-12 grid grid-cols-1 gap-6 border-b border-[#0E0E10]/20 pb-6 md:mb-14 md:grid-cols-12 md:items-end">
           <div className="md:col-span-7">
-            <div className="flex items-center gap-3 font-mono-tabular text-xs tracking-wider text-[#E63B2E]">
+            <div className="flex flex-wrap items-center gap-3 font-mono-tabular text-xs tracking-wider text-[#E63B2E]">
               <span>03</span>
               <span aria-hidden="true">·</span>
               <span>{photography.sectionSubtitle}</span>
               <span aria-hidden="true">·</span>
               <span className="text-[#0E0E10]/65">{photography.rollLabel}</span>
             </div>
-            <h2 className="mt-3 font-bitmap text-4xl tracking-tight text-[#0E0E10] md:text-6xl">
-              {photography.sectionTitle}
-            </h2>
+            <div className="mt-3 flex flex-wrap items-baseline gap-3">
+              <h2 className="font-bitmap text-3xl tracking-tight text-[#0E0E10] sm:text-4xl md:text-6xl">
+                {photography.sectionTitle}
+              </h2>
+              <JapaneseZineStamp kanji="写真 · 記録" variant="light" />
+            </div>
           </div>
           <p className="text-sm leading-relaxed text-[#0E0E10]/75 md:col-span-5">
             {photography.sectionDescription}
@@ -60,11 +75,11 @@ export default function VisualJournalSection() {
             return (
               <motion.figure
                 key={frame.id}
-                initial={{ opacity: 0, y: 18 }}
-                whileInView={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, y: 18, clipPath: 'inset(6% 0% 0% 0%)' }}
+                whileInView={{ opacity: 1, y: 0, clipPath: 'inset(0% 0% 0% 0%)' }}
                 viewport={{ once: true, margin: '-70px' }}
                 transition={{
-                  duration: 0.5,
+                  duration: 0.55,
                   delay: idx * 0.06,
                   ease: [0.16, 1, 0.3, 1],
                 }}
@@ -78,7 +93,12 @@ export default function VisualJournalSection() {
                       <span className="text-[#E63B2E]">{frame.frameCode}</span> ·{' '}
                       {frame.themeLabel}
                     </span>
-                    <span>{frame.aspectRatio}</span>
+                    <span className="flex items-center gap-2">
+                      <span className="font-jp text-[#F4F1EA]/50">
+                        {THEME_JP_TAG[frame.gfxTheme]}
+                      </span>
+                      <span>{frame.aspectRatio}</span>
+                    </span>
                   </div>
 
                   {/* Image or Editorial GFX Zine Print Slot */}

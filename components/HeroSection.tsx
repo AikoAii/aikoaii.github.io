@@ -13,6 +13,7 @@ import {
 } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
 import heroMascotCleanImg from '@/src/assets/images/hero_mascot_clean_1797439428942.jpg';
+import { JapaneseZineStamp, KawungSeal } from '@/components/EditorialMotifs';
 
 const SPOTLIGHT_RADIUS = 46;
 
@@ -139,18 +140,31 @@ export default function HeroSection() {
         </div>
       </div>
 
-      <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-[1440px] flex-col justify-between px-6 py-10 md:px-10 md:py-14">
+      {/* Subtle Japanese Vertical Magazine Spine (Desktop) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-5 top-1/2 hidden -translate-y-1/2 select-none xl:flex"
+      >
+        <span className="writing-vertical-rl font-jp text-[11px] tracking-[0.35em] text-[#F4F1EA]/22">
+          アイコ · 創刊号 — 論理と光と音
+        </span>
+      </div>
+
+      <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-[1440px] flex-col justify-between px-5 py-8 sm:px-6 md:px-10 md:py-14">
         {/* Top Metadata Row */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-b border-[#F4F1EA]/12 pb-5"
+          className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-[#F4F1EA]/12 pb-4 sm:gap-4 sm:pb-5"
         >
-          <p className="font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
-            {hero.kicker}
-          </p>
-          <div className="flex items-center gap-3 font-mono-tabular text-xs text-[#8E8C86]">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="font-mono-tabular text-[11px] tracking-wider text-[#8E8C86] sm:text-xs">
+              {hero.kicker}
+            </p>
+            <JapaneseZineStamp kanji="創作 · 記録" />
+          </div>
+          <div className="flex items-center gap-3 font-mono-tabular text-[11px] text-[#8E8C86] sm:text-xs">
             <span>{identity.location}</span>
             <span aria-hidden="true" className="text-[#E63B2E]">
               ·
@@ -160,10 +174,10 @@ export default function HeroSection() {
         </motion.div>
 
         {/* Asymmetric Main Composition */}
-        <div className="relative z-10 my-auto grid grid-cols-1 items-end gap-10 py-10 lg:grid-cols-12 lg:gap-8">
+        <div className="relative z-10 my-auto grid grid-cols-1 items-end gap-8 py-8 sm:gap-10 sm:py-10 lg:grid-cols-12 lg:gap-8">
           {/* Left Typographic Anchor */}
           <div className="lg:col-span-8">
-            <h1 className="max-w-full select-none text-[clamp(2.65rem,7.6vw,7.25rem)] leading-[1.02] text-[#F4F1EA]">
+            <h1 className="max-w-full select-none text-[clamp(2.35rem,7.5vw,7.25rem)] leading-[1.02] text-[#F4F1EA]">
               {/* Line 1: ANNUR — Identical Sans Typography with Vermilion Fill Inside Small Cursor Circle */}
               <motion.span
                 initial={{ opacity: 0, y: 24 }}
@@ -173,6 +187,7 @@ export default function HeroSection() {
               >
                 <span
                   ref={annurRef}
+                  data-cursor-suppress="true"
                   onPointerEnter={handlePointerEnter}
                   onPointerMove={handlePointerMove}
                   onPointerLeave={handlePointerLeave}
@@ -254,7 +269,7 @@ export default function HeroSection() {
             transition={{ duration: 0.65, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="lg:col-span-4"
           >
-            <div className="relative mx-auto max-w-[340px] border border-[#F4F1EA]/15 bg-[#0A0A0B] p-3 lg:ml-auto lg:mr-0">
+            <div className="relative mx-auto max-w-[270px] border border-[#F4F1EA]/15 bg-[#0A0A0B] p-3 sm:max-w-[330px] lg:ml-auto lg:mr-0 lg:max-w-[340px]">
               {/* Zine Corner Registration Ticks */}
               <span
                 aria-hidden="true"
@@ -272,14 +287,17 @@ export default function HeroSection() {
                   fill
                   priority
                   referrerPolicy="no-referrer"
-                  sizes="(max-width: 1024px) 340px, 360px"
+                  sizes="(max-width: 640px) 270px, (max-width: 1024px) 330px, 360px"
                   className="object-cover object-top"
                 />
               </div>
 
               <div className="mt-2.5 flex items-center justify-between font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
                 <span>{hero.mascotLabel}</span>
-                <span className="text-[#E63B2E]">01</span>
+                <div className="flex items-center gap-2">
+                  <KawungSeal className="h-4 w-4 text-[#F4F1EA]" />
+                  <span className="text-[#E63B2E]">01</span>
+                </div>
               </div>
             </div>
           </motion.div>

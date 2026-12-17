@@ -1,22 +1,39 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { motion, useScroll, useTransform } from 'motion/react';
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
 import ProjectMediaFrame from '@/components/ProjectMediaFrame';
+import MagneticWrapper from '@/components/MagneticWrapper';
+import { JapaneseZineStamp } from '@/components/EditorialMotifs';
 
 export default function LatestProjectSection() {
   const { featuredProject } = portfolioConfig;
   const containerRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const [enableParallax, setEnableParallax] = useState(false);
   const [activeHint, setActiveHint] = useState<'live' | 'repo' | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setEnableParallax(mq.matches && !prefersReducedMotion);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, [prefersReducedMotion]);
 
   const { scrollYProgress } = useScroll({
     target: containerRef,
     offset: ['start end', 'end start'],
   });
 
-  const parallaxY = useTransform(scrollYProgress, [0, 1], [24, -24]);
+  const parallaxY = useTransform(scrollYProgress, [0, 1], [22, -22]);
 
   const hasLiveUrl = featuredProject.liveUrl.trim().length > 0;
   const hasRepoUrl = featuredProject.repoUrl.trim().length > 0;
@@ -25,19 +42,19 @@ export default function LatestProjectSection() {
     <section
       id="work"
       ref={containerRef}
-      className="w-full overflow-hidden bg-[#F3EFE6] pb-24 pt-10 text-[#0E0E10] zine-grain-light md:pb-32 md:pt-14"
+      className="w-full scroll-mt-16 overflow-hidden bg-[#F3EFE6] pb-20 pt-8 text-[#0E0E10] zine-grain-light md:pb-32 md:pt-14"
     >
       {/* Full-Width Seamless Bitmap Marquee */}
-      <div className="border-y border-[#0E0E10]/20 bg-[#F3EFE6] py-5 md:py-7">
+      <div className="border-y border-[#0E0E10]/20 bg-[#F3EFE6] py-4 md:py-7">
         <div className="animate-marquee items-center">
           {[0, 1, 2, 3].map((dup) => (
             <div key={dup} className="flex items-center">
-              <span className="font-bitmap text-4xl tracking-tight text-[#0E0E10] sm:text-6xl md:text-7xl">
+              <span className="font-bitmap text-3xl tracking-tight text-[#0E0E10] sm:text-5xl md:text-7xl">
                 {featuredProject.marqueeText}
               </span>
               <span
                 aria-hidden="true"
-                className="mx-8 inline-block h-3.5 w-3.5 bg-[#E63B2E] md:mx-12 md:h-4 md:w-4"
+                className="mx-7 inline-block h-3 w-3 bg-[#E63B2E] md:mx-12 md:h-4 md:w-4"
               />
             </div>
           ))}
@@ -45,10 +62,17 @@ export default function LatestProjectSection() {
       </div>
 
       {/* Featured Project Content */}
-      <div className="mx-auto mt-16 max-w-[1440px] px-6 md:mt-20 md:px-10">
-        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Parallax 16:9 Visual Frame */}
-          <motion.div style={{ y: parallaxY }} className="group lg:col-span-8">
+      <div className="mx-auto mt-12 max-w-[1440px] px-5 sm:px-6 md:mt-20 md:px-10">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
+          {/* Parallax 16:9 Visual Frame with Mask Reveal */}
+          <motion.div
+            style={enableParallax ? { y: parallaxY } : undefined}
+            initial={{ opacity: 0, clipPath: 'inset(6% 0% 0% 0%)' }}
+            whileInView={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
+            viewport={{ once: true, margin: '-70px' }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            className="group lg:col-span-8"
+          >
             <ProjectMediaFrame
               title={featuredProject.title}
               slotLabel={featuredProject.slotLabel}
@@ -67,10 +91,13 @@ export default function LatestProjectSection() {
             className="flex flex-col justify-between lg:col-span-4"
           >
             <div>
-              <div className="flex items-center gap-3 font-mono-tabular text-xs text-[#0E0E10]/65">
-                <span className="text-[#E63B2E]">{featuredProject.year}</span>
-                <span aria-hidden="true">·</span>
-                <span>{featuredProject.discipline}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-3 font-mono-tabular text-xs text-[#0E0E10]/65">
+                  <span className="text-[#E63B2E]">{featuredProject.year}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{featuredProject.discipline}</span>
+                </div>
+                <JapaneseZineStamp kanji="開発記録" variant="light" />
               </div>
 
               <h3 className="mt-4 font-bitmap text-3xl tracking-tight text-[#0E0E10] md:text-5xl">
@@ -96,54 +123,58 @@ export default function LatestProjectSection() {
               </div>
             </div>
 
-            {/* Action Buttons: View Project & GitHub Repository */}
+            {/* Magnetic Action Buttons: View Project & GitHub Repository */}
             <div className="mt-8">
               <div className="flex flex-wrap items-center gap-3">
-                {hasLiveUrl ? (
-                  <a
-                    href={featuredProject.liveUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 border border-[#0E0E10] bg-[#0A0A0B] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:bg-[#E63B2E] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
-                  >
-                    <span>View Project</span>
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveHint((prev) => (prev === 'live' ? null : 'live'))
-                    }
-                    className="inline-flex items-center gap-2 border border-[#0E0E10] bg-[#0A0A0B] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:bg-[#E63B2E] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
-                  >
-                    <span>View Project</span>
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                )}
+                <MagneticWrapper>
+                  {hasLiveUrl ? (
+                    <a
+                      href={featuredProject.liveUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border border-[#0E0E10] bg-[#0A0A0B] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:bg-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+                    >
+                      <span>View Project</span>
+                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveHint((prev) => (prev === 'live' ? null : 'live'))
+                      }
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border border-[#0E0E10] bg-[#0A0A0B] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:bg-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+                    >
+                      <span>View Project</span>
+                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </MagneticWrapper>
 
-                {hasRepoUrl ? (
-                  <a
-                    href={featuredProject.repoUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 border border-[#0E0E10]/35 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#0E0E10] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
-                  >
-                    <span>GitHub Repository</span>
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveHint((prev) => (prev === 'repo' ? null : 'repo'))
-                    }
-                    className="inline-flex items-center gap-2 border border-[#0E0E10]/35 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#0E0E10] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
-                  >
-                    <span>GitHub Repository</span>
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                )}
+                <MagneticWrapper>
+                  {hasRepoUrl ? (
+                    <a
+                      href={featuredProject.repoUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border border-[#0E0E10]/35 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#0E0E10] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+                    >
+                      <span>GitHub Repository</span>
+                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveHint((prev) => (prev === 'repo' ? null : 'repo'))
+                      }
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border border-[#0E0E10]/35 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#0E0E10] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+                    >
+                      <span>GitHub Repository</span>
+                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </MagneticWrapper>
               </div>
 
               {activeHint && (

@@ -621,6 +621,7 @@ export default function CatRunnerGame() {
         ref={containerRef}
         tabIndex={0}
         role="application"
+        data-cursor-suppress="true"
         aria-label="Cat Runner mini game. Press Space, Arrow Up, or tap to jump."
         onPointerDown={(e) => {
           e.preventDefault();

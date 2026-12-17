@@ -53,6 +53,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+.font-jp {
+  font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI',
+    'Meiryo', 'Noto Sans JP', sans-serif;
+}
+
+.writing-vertical-rl {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
 @keyframes marquee-scroll {
   0% {
     transform: translate3d(0%, 0, 0);
@@ -88,4 +98,22 @@
 .zine-grain-light {
   background-image: radial-gradient(rgba(14, 14, 16, 0.06) 1px, transparent 0);
   background-size: 16px 16px;
+}
+
+/* Manga screentone / risograph halftone accent strip */
+.manga-screentone-dark {
+  background-image: radial-gradient(rgba(244, 241, 234, 0.14) 1px, transparent 0);
+  background-size: 6px 6px;
+}
+
+.manga-screentone-light {
+  background-image: radial-gradient(rgba(14, 14, 16, 0.12) 1px, transparent 0);
+  background-size: 6px 6px;
+}
+
+/* Subtle Indonesian Batik Kawung geometric mesh (low-contrast editorial layer) */
+.kawung-mesh-light {
+  background-image: radial-gradient(circle at 0 0, transparent 13px, rgba(14, 14, 16, 0.035) 14px, transparent 15px),
+    radial-gradient(circle at 16px 16px, transparent 13px, rgba(14, 14, 16, 0.035) 14px, transparent 15px);
+  background-size: 32px 32px;
 }

@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { motion } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
+import { JapaneseZineStamp, KawungSeal } from '@/components/EditorialMotifs';
 
 export default function AboutSection() {
   const { about } = portfolioConfig;
@@ -11,8 +12,14 @@ export default function AboutSection() {
   return (
     <section
       id="about"
-      className="relative w-full overflow-hidden bg-[#F3EFE6] py-24 text-[#0E0E10] zine-grain-light md:py-32"
+      className="relative w-full scroll-mt-16 overflow-hidden bg-[#F3EFE6] py-20 text-[#0E0E10] zine-grain-light md:py-32"
     >
+      {/* Subtle Indonesian Batik Kawung geometric mesh layer */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 kawung-mesh-light"
+      />
+
       {/* Restrained Japanese Indie Magazine GFX Layer (Low-Opacity Technical Line Art) */}
       <div
         aria-hidden="true"
@@ -276,27 +283,30 @@ export default function AboutSection() {
         </div>
       </div>
 
-      <div className="relative z-10 mx-auto max-w-[1440px] px-6 md:px-10">
+      <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10">
         {/* Section Kicker */}
-        <div className="mb-14 flex items-center justify-between border-b border-[#0E0E10]/15 pb-4">
-          <h2 className="font-bitmap text-2xl tracking-tight text-[#0E0E10] md:text-3xl">
-            {about.sectionTitle}
-          </h2>
+        <div className="mb-12 flex flex-wrap items-center justify-between gap-3 border-b border-[#0E0E10]/15 pb-4 md:mb-14">
+          <div className="flex items-center gap-3">
+            <h2 className="font-bitmap text-2xl tracking-tight text-[#0E0E10] md:text-3xl">
+              {about.sectionTitle}
+            </h2>
+            <JapaneseZineStamp kanji="私について" variant="light" />
+          </div>
           <span className="font-mono-tabular text-xs tracking-wider text-[#0E0E10]/60">
             {about.sectionIndex}
           </span>
         </div>
 
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
-          {/* Left Column: Clean Editorial Portrait Frame */}
+          {/* Left Column: Clean Editorial Portrait Frame with Mask Reveal */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, y: 20, clipPath: 'inset(6% 0% 0% 0%)' }}
+            whileInView={{ opacity: 1, y: 0, clipPath: 'inset(0% 0% 0% 0%)' }}
             viewport={{ once: true, margin: '-80px' }}
-            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             className="relative lg:col-span-5"
           >
-            <div className="relative mx-auto max-w-[385px] border border-[#0E0E10]/20 bg-[#F3EFE6] p-3 lg:mx-0">
+            <div className="relative mx-auto max-w-[360px] border border-[#0E0E10]/20 bg-[#F3EFE6] p-3 sm:max-w-[385px] lg:mx-0">
               {/* Vermilion Registration & Crop Marks */}
               <span
                 aria-hidden="true"
@@ -411,11 +421,12 @@ export default function AboutSection() {
               </div>
             </div>
 
-            {/* Discreet Closing Microcopy with Thin Horizontal Divider */}
-            <div className="mt-12 border-t border-[#0E0E10]/15 pt-5">
+            {/* Discreet Closing Microcopy with Thin Horizontal Divider & Kawung Seal */}
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[#0E0E10]/15 pt-5 md:mt-12">
               <p className="font-mono-tabular text-xs tracking-widest text-[#0E0E10]/65">
                 {about.closingMicrocopy}
               </p>
+              <KawungSeal className="h-7 w-7 text-[#0E0E10]" />
             </div>
           </motion.div>
         </div>

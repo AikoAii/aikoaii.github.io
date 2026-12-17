@@ -52,20 +52,20 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Creative Developer Portfolio Template',
+  title: 'AIKO — Annur Musthofa · Creative Developer, Photographer & Musician',
   description:
-    'Neutral editorial creative developer portfolio template uniting frontend engineering, visual journal photography, and sound notes.',
+    'Japanese indie editorial portfolio of Annur Musthofa (AIKO) — software engineering, indie game development, visual journal photography, and sound notes.',
   openGraph: {
-    title: 'Creative Developer Portfolio Template',
+    title: 'AIKO — Annur Musthofa · Creative Developer, Photographer & Musician',
     description:
-      'Neutral editorial creative developer portfolio template uniting frontend engineering, visual journal photography, and sound notes.',
+      'Japanese indie editorial portfolio of Annur Musthofa (AIKO) — software engineering, indie game development, visual journal photography, and sound notes.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Creative Developer Portfolio Template',
+    title: 'AIKO — Annur Musthofa · Creative Developer, Photographer & Musician',
     description:
-      'Neutral editorial creative developer portfolio template uniting frontend engineering, visual journal photography, and sound notes.',
+      'Japanese indie editorial portfolio of Annur Musthofa (AIKO) — software engineering, indie game development, visual journal photography, and sound notes.',
   },
 };
 
