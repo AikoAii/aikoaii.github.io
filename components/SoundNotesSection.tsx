@@ -5,7 +5,7 @@ import { Play, Pause, ArrowUpRight, Disc3, AudioWaveform } from 'lucide-react';
 import { motion } from 'motion/react';
 import { portfolioConfig, type MusicTrackItem } from '@/lib/portfolio-config';
 import InteractivePiano from '@/components/InteractivePiano';
-import { JapaneseZineStamp } from '@/components/EditorialMotifs';
+import { CutoutStamp, OrbitSwoosh } from '@/components/EditorialGfx';
 
 // Static editorial waveform profile displayed when audio and keyboard are idle
 const STATIC_WAVEFORM_BARS = [
@@ -341,7 +341,7 @@ export default function SoundNotesSection() {
         <div className="mb-10 grid grid-cols-1 gap-6 border-b border-[#F4F1EA]/12 pb-6 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-6">
             <div className="flex flex-wrap items-center gap-3 font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
-              <span className="text-[#E63B2E]">04</span>
+              <span className="text-[#E63B2E]">05</span>
               <span aria-hidden="true">·</span>
               <span>{music.sectionSubtitle}</span>
               <span aria-hidden="true">·</span>
@@ -351,7 +351,7 @@ export default function SoundNotesSection() {
               <h2 className="font-bitmap text-3xl tracking-tight text-[#F4F1EA] md:text-5xl">
                 {music.sectionTitle}
               </h2>
-              <JapaneseZineStamp kanji="音楽 · 実験" />
+              <CutoutStamp code="05" label="SYNTH & TAPE" />
             </div>
           </div>
 
@@ -426,6 +426,7 @@ export default function SoundNotesSection() {
                         <button
                           type="button"
                           onClick={() => handleToggleTrack(track)}
+                          data-cursor-label="PLAY"
                           aria-label={
                             hasSrc
                               ? isThisPlaying
@@ -477,7 +478,11 @@ export default function SoundNotesSection() {
           </div>
 
           {/* Right: Waveform Visualizer + Two-Octave Interactive Piano */}
-          <div className="min-w-0 border border-[#F4F1EA]/15 bg-[#111113] p-4 sm:p-5 lg:col-span-7">
+          <div
+            data-cursor-label="PLAY"
+            className="relative min-w-0 overflow-hidden border border-[#F4F1EA]/15 bg-[#111113] p-4 sm:p-5 lg:col-span-7"
+          >
+            <OrbitSwoosh className="pointer-events-none absolute -right-12 -top-10 h-32 w-52 text-[#F4F1EA] opacity-30" />
             {/* Waveform Header */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F4F1EA]/12 pb-3">
               <div className="flex items-center gap-2.5">

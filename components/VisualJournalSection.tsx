@@ -2,21 +2,14 @@
 
 import Image from 'next/image';
 import { motion } from 'motion/react';
-import { portfolioConfig, type JournalGfxTheme } from '@/lib/portfolio-config';
+import { portfolioConfig } from '@/lib/portfolio-config';
 import JournalEditorialGfx from '@/components/JournalEditorialGfx';
-import { JapaneseZineStamp } from '@/components/EditorialMotifs';
+import { CutoutStamp, SparkleBurst } from '@/components/EditorialGfx';
 
 const photoAspectMap: Record<'3:4' | '4:3' | '16:10', string> = {
   '3:4': 'aspect-[3/4]',
   '4:3': 'aspect-[4/3]',
   '16:10': 'aspect-[16/10]',
-};
-
-const THEME_JP_TAG: Record<JournalGfxTheme, string> = {
-  urban: '都市',
-  landscape: '風景',
-  everyday: '日常',
-  human: '人物',
 };
 
 export default function VisualJournalSection() {
@@ -33,14 +26,14 @@ export default function VisualJournalSection() {
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 kawung-mesh-light opacity-70"
+        className="pointer-events-none absolute left-0 top-0 hidden h-32 w-44 opacity-35 manga-screentone-light md:block"
       />
       <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10">
         {/* Contact-Sheet Zine Header */}
         <div className="mb-12 grid grid-cols-1 gap-6 border-b border-[#0E0E10]/20 pb-6 md:mb-14 md:grid-cols-12 md:items-end">
           <div className="md:col-span-7">
             <div className="flex flex-wrap items-center gap-3 font-mono-tabular text-xs tracking-wider text-[#E63B2E]">
-              <span>03</span>
+              <span>04</span>
               <span aria-hidden="true">·</span>
               <span>{photography.sectionSubtitle}</span>
               <span aria-hidden="true">·</span>
@@ -50,7 +43,7 @@ export default function VisualJournalSection() {
               <h2 className="font-bitmap text-3xl tracking-tight text-[#0E0E10] sm:text-4xl md:text-6xl">
                 {photography.sectionTitle}
               </h2>
-              <JapaneseZineStamp kanji="写真 · 記録" variant="light" />
+              <CutoutStamp code="04" label="CONTACT SHEET" variant="light" />
             </div>
           </div>
           <p className="text-sm leading-relaxed text-[#0E0E10]/75 md:col-span-5">
@@ -86,7 +79,10 @@ export default function VisualJournalSection() {
                 className={`group ${spanClass} ${offsetClass}`}
               >
                 {/* Film Contact-Sheet Outer Frame */}
-                <div className="border border-[#0E0E10]/25 bg-[#0E0E10] p-2.5 transition-colors duration-200 group-hover:border-[#E63B2E]">
+                <div
+                  data-cursor-label="VIEW"
+                  className="border border-[#0E0E10]/25 bg-[#0E0E10] p-2.5 transition-colors duration-200 group-hover:border-[#E63B2E]"
+                >
                   {/* Film Edge Markings */}
                   <div className="mb-2 flex items-center justify-between px-1 font-mono-tabular text-[10px] tracking-widest text-[#F4F1EA]/65">
                     <span>
@@ -94,9 +90,7 @@ export default function VisualJournalSection() {
                       {frame.themeLabel}
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className="font-jp text-[#F4F1EA]/50">
-                        {THEME_JP_TAG[frame.gfxTheme]}
-                      </span>
+                      <SparkleBurst className="h-2.5 w-2.5 text-[#E63B2E] opacity-65 transition-transform duration-300 group-hover:rotate-45 group-hover:opacity-100" />
                       <span>{frame.aspectRatio}</span>
                     </span>
                   </div>

@@ -11,7 +11,7 @@ import {
 import { portfolioConfig } from '@/lib/portfolio-config';
 import ProjectMediaFrame from '@/components/ProjectMediaFrame';
 import MagneticWrapper from '@/components/MagneticWrapper';
-import { JapaneseZineStamp } from '@/components/EditorialMotifs';
+import { CutoutStamp, SparkleBurst } from '@/components/EditorialGfx';
 
 export default function LatestProjectSection() {
   const { featuredProject } = portfolioConfig;
@@ -52,10 +52,7 @@ export default function LatestProjectSection() {
               <span className="font-bitmap text-3xl tracking-tight text-[#0E0E10] sm:text-5xl md:text-7xl">
                 {featuredProject.marqueeText}
               </span>
-              <span
-                aria-hidden="true"
-                className="mx-7 inline-block h-3 w-3 bg-[#E63B2E] md:mx-12 md:h-4 md:w-4"
-              />
+              <SparkleBurst className="mx-7 h-5 w-5 text-[#E63B2E] md:mx-12 md:h-6 md:w-6" />
             </div>
           ))}
         </div>
@@ -97,7 +94,7 @@ export default function LatestProjectSection() {
                   <span aria-hidden="true">·</span>
                   <span>{featuredProject.discipline}</span>
                 </div>
-                <JapaneseZineStamp kanji="開発記録" variant="light" />
+                <CutoutStamp code="03" label="FEATURED" variant="light" />
               </div>
 
               <h3 className="mt-4 font-bitmap text-3xl tracking-tight text-[#0E0E10] md:text-5xl">

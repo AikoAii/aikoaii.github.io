@@ -7,16 +7,20 @@ import { portfolioConfig } from '@/lib/portfolio-config';
 import CatRunnerGame from '@/components/CatRunnerGame';
 import MagneticWrapper from '@/components/MagneticWrapper';
 import {
-  GununganWatermark,
-  JapaneseZineStamp,
-  KawungSeal,
-} from '@/components/EditorialMotifs';
+  CutoutStamp,
+  DoodleCrossCluster,
+  OrbitSwoosh,
+  SparkleBurst,
+} from '@/components/EditorialGfx';
+import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
 export default function ContactFooter() {
   const { identity, contact } = portfolioConfig;
+  const { playClick } = usePortfolioExperience();
   const [copied, setCopied] = useState(false);
 
   const handleCopyEmail = async () => {
+    playClick();
     try {
       await navigator.clipboard.writeText(identity.email);
       setCopied(true);
@@ -49,22 +53,25 @@ export default function ContactFooter() {
         className="pointer-events-none absolute left-0 top-0 h-[2px] w-24 bg-[#E63B2E]"
       />
 
-      {/* Subtle Indonesian Gunungan Architectural Silhouette (Low-Opacity Background) */}
+      {/* Subtle Experimental GFX Background Accents */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-12 right-6 hidden select-none lg:block"
+        className="pointer-events-none absolute inset-0 hidden select-none lg:block"
       >
-        <GununganWatermark className="h-80 w-56 text-[#F4F1EA]" />
+        <div className="relative mx-auto h-full max-w-[1440px]">
+          <OrbitSwoosh className="absolute right-8 top-28 h-36 w-60 text-[#F4F1EA] opacity-30" />
+          <DoodleCrossCluster className="absolute bottom-20 right-12 h-12 w-24 text-[#F4F1EA] opacity-40" />
+        </div>
       </div>
 
       <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-5 sm:px-6 md:px-10">
         {/* Top Editorial Meta Strip */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F4F1EA]/12 pb-5 font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[#E63B2E]">05</span>
+            <span className="text-[#E63B2E]">06</span>
             <span aria-hidden="true">·</span>
             <span className="text-[#F4F1EA]">CONTACT</span>
-            <JapaneseZineStamp kanji="連絡 · 終" />
+            <CutoutStamp code="06" label="DIRECT INBOX" />
           </div>
           <div className="flex items-center gap-3">
             <span>{identity.availability}</span>
@@ -103,6 +110,7 @@ export default function ContactFooter() {
               </span>
               <a
                 href={`mailto:${identity.email}`}
+                data-cursor-label="OPEN"
                 className="mt-1 inline-block break-all font-mono-tabular text-base text-[#F4F1EA] transition-colors hover:text-[#E63B2E] sm:text-xl"
               >
                 {identity.email}
@@ -114,6 +122,7 @@ export default function ContactFooter() {
               <MagneticWrapper>
                 <a
                   href={`mailto:${identity.email}`}
+                  data-cursor-label="OPEN"
                   className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border border-[#E63B2E] bg-[#E63B2E] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#F4F1EA] hover:bg-[#F4F1EA] hover:text-[#0A0A0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
                 >
                   <Mail className="h-4 w-4" aria-hidden="true" />
@@ -122,11 +131,12 @@ export default function ContactFooter() {
                 </a>
               </MagneticWrapper>
 
-              <MagneticWrapper>
+              <MagneticWrapper withClickSound={false}>
                 <button
                   type="button"
                   onClick={handleCopyEmail}
                   aria-label="Copy email address"
+                  data-cursor-label="COPY"
                   className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border border-[#F4F1EA]/25 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
                 >
                   {copied ? (
@@ -156,6 +166,7 @@ export default function ContactFooter() {
                     href={social.href}
                     target="_blank"
                     rel="noreferrer"
+                    data-cursor-label="OPEN"
                     className="inline-flex min-h-[36px] items-center gap-1 text-[#C9C5BC] transition-colors duration-200 hover:text-[#E63B2E]"
                   >
                     <span>{social.label}</span>
@@ -169,13 +180,13 @@ export default function ContactFooter() {
             </div>
           </div>
 
-          {/* Right: Compact Japanese Indie Pixel-Art Cat Runner */}
+          {/* Right: Compact Experimental Pixel-Art Cat Runner */}
           <div className="min-w-0 lg:col-span-5">
             <CatRunnerGame />
           </div>
         </motion.div>
 
-        {/* Minimal Editorial Footer with Subtle Batik Kawung Colophon Seal */}
+        {/* Minimal Editorial Footer */}
         <footer className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#F4F1EA]/12 pt-6 font-mono-tabular text-xs text-[#8E8C86]">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#F4F1EA]">
@@ -187,8 +198,8 @@ export default function ContactFooter() {
             <span>{identity.location}</span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <KawungSeal className="h-5 w-5 text-[#F4F1EA]" />
+          <div className="flex items-center gap-2.5">
+            <SparkleBurst className="h-3 w-3 text-[#E63B2E]" />
             <span className="text-[11px] tracking-wider text-[#8E8C86]/85">
               {portfolioConfig.navigation.brandLabel} · END OF ISSUE
             </span>

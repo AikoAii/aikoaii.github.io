@@ -3,7 +3,12 @@
 import Image from 'next/image';
 import { motion } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
-import { JapaneseZineStamp, KawungSeal } from '@/components/EditorialMotifs';
+import {
+  CutoutStamp,
+  OrbitSwoosh,
+  SparkleBurst,
+  StarburstCross,
+} from '@/components/EditorialGfx';
 
 export default function AboutSection() {
   const { about } = portfolioConfig;
@@ -14,13 +19,13 @@ export default function AboutSection() {
       id="about"
       className="relative w-full scroll-mt-16 overflow-hidden bg-[#F3EFE6] py-20 text-[#0E0E10] zine-grain-light md:py-32"
     >
-      {/* Subtle Indonesian Batik Kawung geometric mesh layer */}
+      {/* Subtle Experimental Halftone Screentone Margin Strips */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 kawung-mesh-light"
+        className="pointer-events-none absolute right-0 top-0 hidden h-36 w-52 opacity-40 manga-screentone-light md:block"
       />
 
-      {/* Restrained Japanese Indie Magazine GFX Layer (Low-Opacity Technical Line Art) */}
+      {/* Restrained Experimental Editorial GFX Layer (Low-Opacity Technical Line Art) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 select-none"
@@ -290,14 +295,15 @@ export default function AboutSection() {
             <h2 className="font-bitmap text-2xl tracking-tight text-[#0E0E10] md:text-3xl">
               {about.sectionTitle}
             </h2>
-            <JapaneseZineStamp kanji="私について" variant="light" />
+            <CutoutStamp code="01" label="PROFILE" variant="light" />
           </div>
           <span className="font-mono-tabular text-xs tracking-wider text-[#0E0E10]/60">
             {about.sectionIndex}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
+        <div className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
+          <OrbitSwoosh className="pointer-events-none absolute -top-8 left-[36%] hidden h-36 w-56 text-[#0E0E10] opacity-50 lg:block" />
           {/* Left Column: Clean Editorial Portrait Frame with Mask Reveal */}
           <motion.div
             initial={{ opacity: 0, y: 20, clipPath: 'inset(6% 0% 0% 0%)' }}
@@ -421,12 +427,13 @@ export default function AboutSection() {
               </div>
             </div>
 
-            {/* Discreet Closing Microcopy with Thin Horizontal Divider & Kawung Seal */}
+            {/* Discreet Closing Microcopy with Thin Horizontal Divider & Graphic Starburst */}
             <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[#0E0E10]/15 pt-5 md:mt-12">
-              <p className="font-mono-tabular text-xs tracking-widest text-[#0E0E10]/65">
-                {about.closingMicrocopy}
+              <p className="inline-flex items-center gap-2 font-mono-tabular text-xs tracking-widest text-[#0E0E10]/65">
+                <SparkleBurst className="h-3.5 w-3.5 shrink-0 text-[#E63B2E]" />
+                <span>{about.closingMicrocopy}</span>
               </p>
-              <KawungSeal className="h-7 w-7 text-[#0E0E10]" />
+              <StarburstCross className="h-7 w-7 text-[#0E0E10]" />
             </div>
           </motion.div>
         </div>

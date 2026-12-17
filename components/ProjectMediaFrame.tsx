@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { SparkleBurst } from '@/components/EditorialGfx';
 
 interface ProjectMediaFrameProps {
   title: string;
@@ -30,6 +31,7 @@ export default function ProjectMediaFrame({
   if (imageSrc && imageSrc.trim().length > 0) {
     return (
       <div
+        data-cursor-label="VIEW"
         className={`relative w-full overflow-hidden border ${
           isLight ? 'border-[#0E0E10]/20 bg-[#E7E2D6]' : 'border-[#F4F1EA]/15 bg-[#141416]'
         } ${ratioClass}`}
@@ -48,7 +50,8 @@ export default function ProjectMediaFrame({
 
   return (
     <div
-      className={`relative flex w-full flex-col justify-between overflow-hidden border p-5 md:p-7 ${ratioClass} ${
+      data-cursor-label="VIEW"
+      className={`relative flex w-full flex-col justify-between overflow-hidden border p-5 transition-colors duration-200 group-hover:border-[#E63B2E] md:p-7 ${ratioClass} ${
         isLight
           ? 'border-[#0E0E10]/20 bg-[#EAE4D7] text-[#0E0E10]'
           : 'border-[#F4F1EA]/15 bg-[#141416] text-[#F4F1EA]'
@@ -66,11 +69,19 @@ export default function ProjectMediaFrame({
         }}
       />
 
+      {/* Halftone corner overlay */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute right-0 top-0 h-28 w-28 opacity-35 transition-opacity duration-300 group-hover:opacity-65 ${
+          isLight ? 'manga-screentone-light' : 'manga-screentone-dark'
+        }`}
+      />
+
       {/* Decorative SVG Zine Geometry */}
       <svg
         aria-hidden="true"
         viewBox="0 0 400 260"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-20 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.02]"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-20 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
         preserveAspectRatio="none"
       >
         <line
@@ -117,7 +128,10 @@ export default function ProjectMediaFrame({
         <span className={isLight ? 'text-[#0E0E10]/70' : 'text-[#8E8C86]'}>
           {slotLabel}
         </span>
-        <span className="text-[#E63B2E]">{aspectRatio}</span>
+        <span className="inline-flex items-center gap-1.5 text-[#E63B2E]">
+          <SparkleBurst className="h-3 w-3 text-[#E63B2E] transition-transform duration-300 group-hover:rotate-45" />
+          <span>{aspectRatio}</span>
+        </span>
       </div>
 
       {/* Center Placeholder Label */}

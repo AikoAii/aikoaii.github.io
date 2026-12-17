@@ -7,21 +7,25 @@ import {
   useReducedMotion,
   useSpring,
 } from 'motion/react';
+import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
 interface MagneticWrapperProps {
   children: React.ReactNode;
   className?: string;
   strength?: number;
+  withClickSound?: boolean;
 }
 
 export default function MagneticWrapper({
   children,
   className = 'inline-block',
   strength = 0.22,
+  withClickSound = true,
 }: MagneticWrapperProps) {
   const ref = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const [canHover, setCanHover] = useState(false);
+  const { playClick } = usePortfolioExperience();
 
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
@@ -57,6 +61,9 @@ export default function MagneticWrapper({
       whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
+      onClick={() => {
+        if (withClickSound) playClick();
+      }}
       className={className}
     >
       {children}

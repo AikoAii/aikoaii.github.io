@@ -13,7 +13,14 @@ import {
 } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
 import heroMascotCleanImg from '@/src/assets/images/hero_mascot_clean_1797439428942.jpg';
-import { JapaneseZineStamp, KawungSeal } from '@/components/EditorialMotifs';
+import {
+  ChevronStreak,
+  CutoutStamp,
+  DoodleCrossCluster,
+  OrbitSwoosh,
+  SparkleBurst,
+} from '@/components/EditorialGfx';
+import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
 const SPOTLIGHT_RADIUS = 46;
 
@@ -37,6 +44,7 @@ const MUSTHOFA_SCRIPT_VARIANTS = [
 
 export default function HeroSection() {
   const { identity, hero } = portfolioConfig;
+  const { navigateToSection } = usePortfolioExperience();
   const annurRef = useRef<HTMLSpanElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const [canHover, setCanHover] = useState(false);
@@ -46,6 +54,12 @@ export default function HeroSection() {
   const rawX = useMotionValue(-120);
   const rawY = useMotionValue(-120);
   const rawRadius = useMotionValue(0);
+
+  // Pointer-reactive subtle GFX drift (desktop only)
+  const gfxRawX = useMotionValue(0);
+  const gfxRawY = useMotionValue(0);
+  const gfxX = useSpring(gfxRawX, { stiffness: 140, damping: 24 });
+  const gfxY = useSpring(gfxRawY, { stiffness: 140, damping: 24 });
 
   const springX = useSpring(rawX, { stiffness: 520, damping: 40, mass: 0.28 });
   const springY = useSpring(rawY, { stiffness: 520, damping: 40, mass: 0.28 });
@@ -64,12 +78,14 @@ export default function HeroSection() {
       if (!mq.matches) {
         setIsSpotlightActive(false);
         rawRadius.set(0);
+        gfxRawX.set(0);
+        gfxRawY.set(0);
       }
     };
     updateHoverSupport();
     mq.addEventListener('change', updateHoverSupport);
     return () => mq.removeEventListener('change', updateHoverSupport);
-  }, [rawRadius]);
+  }, [rawRadius, gfxRawX, gfxRawY]);
 
   useEffect(() => {
     if (prefersReducedMotion) return;
@@ -87,6 +103,15 @@ export default function HeroSection() {
     const rect = el.getBoundingClientRect();
     rawX.set(clientX - rect.left);
     rawY.set(clientY - rect.top);
+  };
+
+  const handleHeroPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!canHover || prefersReducedMotion || e.pointerType !== 'mouse') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    gfxRawX.set(nx * 14);
+    gfxRawY.set(ny * 10);
   };
 
   const handlePointerEnter = (e: React.PointerEvent<HTMLSpanElement>) => {
@@ -120,6 +145,7 @@ export default function HeroSection() {
   return (
     <section
       id="top"
+      onPointerMove={handleHeroPointerMove}
       className="relative min-h-[calc(100vh-4rem)] w-full overflow-hidden bg-[#0A0A0B] text-[#F4F1EA] zine-grain"
     >
       {/* Subtle 6-string horizontal acoustic/editorial rhythm lines */}
@@ -140,17 +166,20 @@ export default function HeroSection() {
         </div>
       </div>
 
-      {/* Subtle Japanese Vertical Magazine Spine (Desktop) */}
-      <div
+      {/* Pointer-Reactive Experimental GFX Layer (Desktop) */}
+      <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute right-5 top-1/2 hidden -translate-y-1/2 select-none xl:flex"
+        style={canHover && !prefersReducedMotion ? { x: gfxX, y: gfxY } : undefined}
+        className="pointer-events-none absolute inset-0 hidden select-none md:block"
       >
-        <span className="writing-vertical-rl font-jp text-[11px] tracking-[0.35em] text-[#F4F1EA]/22">
-          アイコ · 創刊号 — 論理と光と音
-        </span>
-      </div>
+        <div className="relative mx-auto h-full max-w-[1440px]">
+          <OrbitSwoosh className="absolute right-[26%] top-20 h-40 w-64 text-[#F4F1EA] opacity-40" />
+          <SparkleBurst className="absolute left-[44%] top-28 h-5 w-5 text-[#E63B2E] opacity-75" />
+          <DoodleCrossCluster className="absolute bottom-24 left-[52%] h-12 w-24 text-[#F4F1EA] opacity-55" />
+        </div>
+      </motion.div>
 
-      <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-[1440px] flex-col justify-between px-5 py-8 sm:px-6 md:px-10 md:py-14">
+      <div className="relative z-10 mx-auto flex min-h-[calc(100vh-4rem)] max-w-[1440px] flex-col justify-between px-5 py-8 sm:px-6 md:px-10 md:py-14">
         {/* Top Metadata Row */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
@@ -162,7 +191,7 @@ export default function HeroSection() {
             <p className="font-mono-tabular text-[11px] tracking-wider text-[#8E8C86] sm:text-xs">
               {hero.kicker}
             </p>
-            <JapaneseZineStamp kanji="創作 · 記録" />
+            <CutoutStamp code="VOL.01" label="GFX EDITION" />
           </div>
           <div className="flex items-center gap-3 font-mono-tabular text-[11px] text-[#8E8C86] sm:text-xs">
             <span>{identity.location}</span>
@@ -256,7 +285,10 @@ export default function HeroSection() {
                 {hero.introStatement}
               </p>
               <div className="flex flex-col justify-end gap-1.5 font-mono-tabular text-xs tracking-wider md:col-span-5">
-                <span className="text-[#E63B2E]">IDENTITY</span>
+                <span className="inline-flex items-center gap-2 text-[#E63B2E]">
+                  <SparkleBurst className="h-3 w-3 text-[#E63B2E]" />
+                  <span>IDENTITY</span>
+                </span>
                 <span className="text-[#F4F1EA]">{identity.role}</span>
               </div>
             </motion.div>
@@ -270,6 +302,11 @@ export default function HeroSection() {
             className="lg:col-span-4"
           >
             <div className="relative mx-auto max-w-[270px] border border-[#F4F1EA]/15 bg-[#0A0A0B] p-3 sm:max-w-[330px] lg:ml-auto lg:mr-0 lg:max-w-[340px]">
+              {/* Halftone Corner Strip */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-2.5 -top-2.5 h-10 w-10 manga-screentone-dark"
+              />
               {/* Zine Corner Registration Ticks */}
               <span
                 aria-hidden="true"
@@ -295,7 +332,7 @@ export default function HeroSection() {
               <div className="mt-2.5 flex items-center justify-between font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
                 <span>{hero.mascotLabel}</span>
                 <div className="flex items-center gap-2">
-                  <KawungSeal className="h-4 w-4 text-[#F4F1EA]" />
+                  <SparkleBurst className="h-3 w-3 text-[#E63B2E]" />
                   <span className="text-[#E63B2E]">01</span>
                 </div>
               </div>
@@ -317,6 +354,7 @@ export default function HeroSection() {
                   href={social.href}
                   target="_blank"
                   rel="noreferrer"
+                  data-cursor-label="OPEN"
                   className="text-[#F4F1EA] transition-colors duration-200 hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
                 >
                   {social.label}
@@ -332,8 +370,15 @@ export default function HeroSection() {
 
           <a
             href="#about"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              navigateToSection('#about');
+            }}
+            data-cursor-label="GO"
             className="group inline-flex items-center gap-2 font-mono-tabular text-xs tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
           >
+            <ChevronStreak className="hidden h-3.5 w-10 text-[#E63B2E] sm:block" />
             <span>{hero.scrollLabel}</span>
             <ArrowDown
               className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-y-0.5"

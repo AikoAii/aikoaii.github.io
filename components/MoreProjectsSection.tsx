@@ -5,7 +5,7 @@ import { ArrowUpRight, Plus, Minus } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
 import ProjectMediaFrame from '@/components/ProjectMediaFrame';
-import { JapaneseZineStamp } from '@/components/EditorialMotifs';
+import { ChevronStreak, CutoutStamp } from '@/components/EditorialGfx';
 
 export default function MoreProjectsSection() {
   const { moreProjects } = portfolioConfig;
@@ -30,7 +30,7 @@ export default function MoreProjectsSection() {
               aria-hidden="true"
               className="inline-block h-2.5 w-2.5 bg-[#E63B2E]"
             />
-            <JapaneseZineStamp kanji="実験作" label="ARCHIVE" />
+            <CutoutStamp code="EXP" label="ARCHIVE" />
           </div>
           <p className="text-sm leading-relaxed text-[#8E8C86] md:col-span-5">
             {moreProjects.sectionIntro}
@@ -190,9 +190,12 @@ export default function MoreProjectsSection() {
               transition={{ duration: 0.5, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
               className="hidden border-t border-[#F4F1EA]/12 pt-6 md:col-span-5 md:col-start-8 md:mt-24 md:block"
             >
-              <span className="font-mono-tabular text-xs tracking-wider text-[#E63B2E]">
-                ARCHIVE · 01 ENTRY
-              </span>
+              <div className="flex items-center justify-between">
+                <span className="font-mono-tabular text-xs tracking-wider text-[#E63B2E]">
+                  ARCHIVE · 01 ENTRY
+                </span>
+                <ChevronStreak className="h-3.5 w-12 text-[#E63B2E]" />
+              </div>
               <dl className="mt-5 space-y-4 font-mono-tabular text-xs">
                 <div className="flex items-baseline justify-between gap-4 border-b border-[#F4F1EA]/10 pb-3">
                   <dt className="text-[#8E8C86]">FORMAT</dt>

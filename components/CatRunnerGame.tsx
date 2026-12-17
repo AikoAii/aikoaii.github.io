@@ -1,70 +1,110 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { RotateCcw, Play } from 'lucide-react';
+import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
 type GameStatus = 'idle' | 'playing' | 'gameover';
 
-// 16x12 pixel-art cat sprite matrices (W = warm white, R = vermilion collar/eye, D = ink)
-const CAT_HEAD_AND_TORSO = [
-  '..........W..W..',
-  '..........WWWW..',
-  '.........WWWWWDW',
-  '.........WWWWWWW',
-  'W........WRRRRR.',
-  'WW......WWWWWWW.',
-  '.WW...WWWWWWWW..',
-  '..WWWWWWWWWWWW..',
-  '...WWWWWWWWWW...',
+/**
+ * 20x16 pixel-art CAT sprites facing right:
+ * - Distinct pointed triangular cat ears with dark inner ear
+ * - Flat/short feline face with eye (D) & tiny vermilion nose (R)
+ * - Vermilion collar/scarf (R)
+ * - 3-frame animated swaying tail & running paws (zero dog snout!)
+ */
+const CAT_HEAD = [
+  '...........W.....W..',
+  '...........WW...WW..',
+  '..........WDWW.WWDW.',
+  '..........WWWWWWWWW.',
+  '..........WWWWWWWDW.',
+  '..........WWWWWWWWR.',
+  '..........WWWWWRRR..',
 ];
 
-const CAT_LEGS_RUN_A = [
-  '...WW......WW...',
-  '..WW........WW..',
-  '..W..........W..',
+const CAT_RUN_FRAMES: string[][] = [
+  [
+    ...CAT_HEAD,
+    '.WW.......WWWWWWW...',
+    '..WW.....WWWWWWWWW..',
+    '...WWWWWWWWWWWWWWW..',
+    '....WWWWWWWWWWWWWW..',
+    '.....WWWWWWWWWWWW...',
+    '....WW..WW....WW.WW.',
+    '...WW....W.....W..WW',
+    '..WW...............W',
+    '..W.................',
+  ],
+  [
+    ...CAT_HEAD,
+    '..WW......WWWWWWW...',
+    '...WW....WWWWWWWWW..',
+    '....WWWWWWWWWWWWWW..',
+    '....WWWWWWWWWWWWWW..',
+    '.....WWWWWWWWWWWW...',
+    '.....WWWW......WWWW.',
+    '......WW........WW..',
+    '......WW........WW..',
+    '.......W.........W..',
+  ],
+  [
+    ...CAT_HEAD,
+    '..........WWWWWWW...',
+    'W........WWWWWWWWW..',
+    '.WWW...WWWWWWWWWWW..',
+    '...WWWWWWWWWWWWWWW..',
+    '.....WWWWWWWWWWWW...',
+    '.....WW.WW...WW..WW.',
+    '......W..WW..W....W.',
+    '..........W..W......',
+    '....................',
+  ],
 ];
 
-const CAT_LEGS_RUN_B = [
-  '....WW....WW....',
-  '.....WW..WW.....',
-  '.....W....W.....',
+const CAT_JUMP_SPRITE: string[] = [
+  ...CAT_HEAD,
+  'W.........WWWWWWW...',
+  '.WW......WWWWWWWWW..',
+  '..WWW..WWWWWWWWWWW..',
+  '....WWWWWWWWWWWWWW..',
+  '.....WWWWWWWWWWWW...',
+  '....WWWW......WWWW..',
+  '...WW............WW.',
+  '....................',
+  '....................',
 ];
 
-const CAT_JUMP_SPRITE = [
-  '..........W..W..',
-  '..........WWWW..',
-  '.........WWWWWDW',
-  '.........WWWWWWW',
-  '.W.......WRRRRR.',
-  '.WW.....WWWWWWW.',
-  '.WWW..WWWWWWWW..',
-  '..WWWWWWWWWWWW..',
-  '...WWWWWWWWWW...',
-  '....WWWWWWWW....',
-  '...WW......WW...',
-  '................',
-];
-
-const CAT_HIT_SPRITE = [
-  '..........W..W..',
-  '..........WWWW..',
-  '.........WWWWRWW',
-  '.........WWWWWWW',
-  'W........WRRRRR.',
-  'WW......WWWWWWW.',
-  '.WW...WWWWWWWW..',
-  '..WWWWWWWWWWWW..',
-  '...WWWWWWWWWW...',
-  '...WW......WW...',
-  '..WW........WW..',
-  '..W..........W..',
+const CAT_HIT_SPRITE: string[] = [
+  '...........W.....W..',
+  '...........WW...WW..',
+  '..........WDWW.WWDW.',
+  '..........WWWWWWWWW.',
+  '..........WWWRWRWRW.',
+  '..........WWWWWWWWR.',
+  '..........WWWWWRRR..',
+  '.WW.......WWWWWWW...',
+  '..WW.....WWWWWWWWW..',
+  '...WWWWWWWWWWWWWWW..',
+  '....WWWWWWWWWWWWWW..',
+  '.....WWWWWWWWWWWW...',
+  '....WW..WW....WW.WW.',
+  '...WW....W.....W..WW',
+  '..WW...............W',
+  '..W.................',
 ];
 
 interface Obstacle {
   x: number;
   width: number;
   height: number;
-  variant: 'single' | 'wide' | 'tall';
+  variant: 'single' | 'wide' | 'tall' | 'stepped';
 }
 
 interface DustParticle {
@@ -79,13 +119,15 @@ interface DustParticle {
 
 const LOGICAL_HEIGHT = 176;
 const GROUND_Y = 144;
-const PIXEL_SIZE = 3;
-const CAT_WIDTH = 16 * PIXEL_SIZE; // 48
-const CAT_HEIGHT = 12 * PIXEL_SIZE; // 36
-const CAT_X = 44;
+const PIXEL_SIZE = 2;
+const CAT_COLS = 20;
+const CAT_ROWS = 16;
+const CAT_WIDTH = CAT_COLS * PIXEL_SIZE; // 40px
+const CAT_HEIGHT = CAT_ROWS * PIXEL_SIZE; // 32px
+const CAT_X = 42;
 
-const JUMP_VELOCITY = -575;
-const GRAVITY = 1750;
+const JUMP_VELOCITY = -590;
+const GRAVITY = 1780;
 const BASE_SPEED = 275;
 const MAX_SPEED = 540;
 const HIGH_SCORE_KEY = 'aiko_cat_runner_best';
@@ -125,10 +167,10 @@ function drawCatSprite(
       const ch = line[col];
       if (ch === '.') continue;
       ctx.fillStyle =
-        ch === 'W' ? '#F4F1EA' : ch === 'R' ? '#E63B2E' : '#0E0E10';
+        ch === 'W' ? '#F4F1EA' : ch === 'R' ? '#E63B2E' : '#18181B';
       ctx.fillRect(
-        Math.round(col * PIXEL_SIZE),
-        Math.round(row * PIXEL_SIZE),
+        col * PIXEL_SIZE,
+        row * PIXEL_SIZE,
         PIXEL_SIZE,
         PIXEL_SIZE
       );
@@ -140,6 +182,7 @@ function drawCatSprite(
 export default function CatRunnerGame() {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { playJump, playHit } = usePortfolioExperience();
 
   const [status, setStatus] = useState<GameStatus>('idle');
   const [score, setScore] = useState(0);
@@ -151,7 +194,6 @@ export default function CatRunnerGame() {
   );
   const bestScore = Math.max(sessionBest, storedBestScore);
 
-  // Mutable simulation state inside ref for 60fps Canvas loop
   const simRef = useRef({
     status: 'idle' as GameStatus,
     width: 560,
@@ -187,10 +229,10 @@ export default function CatRunnerGame() {
       simRef.current.dust.push({
         x: x + Math.random() * 14,
         y: y - Math.random() * 4,
-        vx: -50 - Math.random() * 90,
+        vx: -55 - Math.random() * 95,
         vy: -25 - Math.random() * 55,
-        life: 0.25 + Math.random() * 0.18,
-        maxLife: 0.43,
+        life: 0.25 + Math.random() * 0.16,
+        maxLife: 0.41,
         accent: i === 0,
       });
     }
@@ -228,23 +270,23 @@ export default function CatRunnerGame() {
       sim.nextSpawnIn = 250;
       setScore(0);
       setStatus('playing');
-      // Perform crisp opening jump immediately
       sim.catVy = JUMP_VELOCITY;
       sim.isGrounded = false;
       spawnDust(CAT_X + 10, GROUND_Y, 4);
+      playJump();
       return;
     }
 
-    // Playing: immediate jump if grounded, otherwise buffer jump slightly
     if (sim.isGrounded) {
       sim.catVy = JUMP_VELOCITY;
       sim.isGrounded = false;
       sim.jumpBufferTimer = 0;
       spawnDust(CAT_X + 10, GROUND_Y, 4);
+      playJump();
     } else {
       sim.jumpBufferTimer = 0.11;
     }
-  }, [spawnDust]);
+  }, [spawnDust, playJump]);
 
   const cutJumpShort = useCallback(() => {
     const sim = simRef.current;
@@ -253,14 +295,14 @@ export default function CatRunnerGame() {
     }
   }, []);
 
-  // Sync canvas dimensions cleanly with container width & DPR
+  // Resize canvas cleanly with devicePixelRatio
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
     if (!container || !canvas) return;
 
     const resize = () => {
-      const width = Math.max(280, Math.floor(container.clientWidth));
+      const width = Math.max(260, Math.floor(container.clientWidth));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       simRef.current.width = width;
       canvas.width = width * dpr;
@@ -278,10 +320,15 @@ export default function CatRunnerGame() {
     return () => observer.disconnect();
   }, []);
 
-  // Keyboard bindings (active while playing OR when game container has focus)
+  // Keyboard bindings (active while playing or focused)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' && e.code !== 'ArrowUp' && e.key !== 'w' && e.key !== 'W') {
+      if (
+        e.code !== 'Space' &&
+        e.code !== 'ArrowUp' &&
+        e.key !== 'w' &&
+        e.key !== 'W'
+      ) {
         return;
       }
       const isFocused =
@@ -300,7 +347,12 @@ export default function CatRunnerGame() {
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space' || e.code === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+      if (
+        e.code === 'Space' ||
+        e.code === 'ArrowUp' ||
+        e.key === 'w' ||
+        e.key === 'W'
+      ) {
         cutJumpShort();
       }
     };
@@ -313,7 +365,7 @@ export default function CatRunnerGame() {
     };
   }, [startOrJump, cutJumpShort]);
 
-  // Main 60fps Canvas game & editorial render loop
+  // 60fps Canvas Loop
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
@@ -329,13 +381,12 @@ export default function CatRunnerGame() {
       if (ctx) {
         const w = sim.width;
 
-        // 1. Update Simulation
         if (sim.status === 'playing') {
           sim.speed = Math.min(MAX_SPEED, BASE_SPEED + sim.score * 0.45);
           const dx = sim.speed * dt;
           sim.distance += dx;
           sim.groundOffset = (sim.groundOffset + dx) % 48;
-          sim.speedLineOffset = (sim.speedLineOffset + dx * 1.45) % w;
+          sim.speedLineOffset = (sim.speedLineOffset + dx * 1.55) % w;
 
           const nextScore = Math.floor(sim.distance / 14);
           if (nextScore !== sim.score) {
@@ -343,7 +394,6 @@ export default function CatRunnerGame() {
             setScore(nextScore);
           }
 
-          // Cat vertical physics
           if (sim.jumpBufferTimer > 0) {
             sim.jumpBufferTimer = Math.max(0, sim.jumpBufferTimer - dt);
           }
@@ -361,35 +411,56 @@ export default function CatRunnerGame() {
             sim.isGrounded = true;
 
             if (!wasGrounded) {
-              sim.landingTimer = 0.085;
+              sim.landingTimer = 0.1;
               spawnDust(CAT_X + 8, GROUND_Y, 4);
               if (sim.jumpBufferTimer > 0) {
                 sim.catVy = JUMP_VELOCITY;
                 sim.isGrounded = false;
                 sim.jumpBufferTimer = 0;
+                playJump();
               }
             }
           } else {
             sim.isGrounded = false;
           }
 
-          // Running leg animation cadence
+          // Smooth 3-frame feline run & tail animation
           if (sim.isGrounded) {
             sim.legTimer += dt * (sim.speed / BASE_SPEED);
-            if (sim.legTimer >= 0.095) {
+            if (sim.legTimer >= 0.085) {
               sim.legTimer = 0;
-              sim.legFrame = sim.legFrame === 0 ? 1 : 0;
+              sim.legFrame = (sim.legFrame + 1) % CAT_RUN_FRAMES.length;
             }
           }
 
-          // Spawn geometric box obstacles
+          // Grounded geometric block obstacles (never float or self-move)
           sim.nextSpawnIn -= dx;
           if (sim.nextSpawnIn <= 0) {
             const roll = Math.random();
             const variant: Obstacle['variant'] =
-              roll < 0.45 ? 'single' : roll < 0.78 ? 'tall' : 'wide';
-            const obsWidth = variant === 'wide' ? 34 : variant === 'tall' ? 18 : 22;
-            const obsHeight = variant === 'tall' ? 38 : variant === 'wide' ? 24 : 28;
+              roll < 0.34
+                ? 'single'
+                : roll < 0.62
+                  ? 'tall'
+                  : roll < 0.84
+                    ? 'wide'
+                    : 'stepped';
+            const obsWidth =
+              variant === 'wide'
+                ? 36
+                : variant === 'stepped'
+                  ? 34
+                  : variant === 'tall'
+                    ? 18
+                    : 22;
+            const obsHeight =
+              variant === 'tall'
+                ? 38
+                : variant === 'stepped'
+                  ? 34
+                  : variant === 'wide'
+                    ? 24
+                    : 28;
 
             sim.obstacles.push({
               x: w + 16,
@@ -398,15 +469,16 @@ export default function CatRunnerGame() {
               variant,
             });
 
-            const minGap = Math.max(175, sim.speed * 0.62);
+            // Guaranteed fair spacing
+            const minGap = Math.max(200, sim.speed * 0.7);
             const maxGap = minGap + 150;
             sim.nextSpawnIn = minGap + Math.random() * (maxGap - minGap);
           }
 
-          // Advance & check collisions (forgiving inset hitbox)
+          // Forgiving AABB hitbox
           const catHitX = CAT_X + 12;
           const catHitY = sim.catY + 6;
-          const catHitW = CAT_WIDTH - 18;
+          const catHitW = CAT_WIDTH - 16;
           const catHitH = CAT_HEIGHT - 8;
 
           for (let i = sim.obstacles.length - 1; i >= 0; i--) {
@@ -429,6 +501,7 @@ export default function CatRunnerGame() {
               sim.status = 'gameover';
               sim.gameOverAt = performance.now();
               setStatus('gameover');
+              playHit();
               const currentBest = Math.max(sim.bestScore, readStoredBestScore());
               if (sim.score > currentBest) {
                 sim.bestScore = sim.score;
@@ -445,11 +518,10 @@ export default function CatRunnerGame() {
             }
           }
         } else if (sim.status === 'idle') {
-          // Gentle subtle idle tail/leg readiness without moving obstacles
           sim.legFrame = 0;
         }
 
-        // Update dust particles
+        // Dust particle update
         for (let i = sim.dust.length - 1; i >= 0; i--) {
           const p = sim.dust[i];
           p.x += p.vx * dt;
@@ -460,12 +532,12 @@ export default function CatRunnerGame() {
           }
         }
 
-        // 2. Render Japanese Indie Pixel-Art × GFX Editorial Arena
+        // Render Experimental GFX Arcade Canvas
         ctx.clearRect(0, 0, w, LOGICAL_HEIGHT);
         ctx.fillStyle = '#0D0D0F';
         ctx.fillRect(0, 0, w, LOGICAL_HEIGHT);
 
-        // Subtle architectural grid
+        // Architectural background grid
         ctx.strokeStyle = 'rgba(244, 241, 234, 0.045)';
         ctx.lineWidth = 1;
         for (let gx = 0; gx < w; gx += 32) {
@@ -481,102 +553,123 @@ export default function CatRunnerGame() {
           ctx.stroke();
         }
 
-        // Halftone dot strip near upper corner + subtle vermilion GFX sun ring
+        // Halftone dot strip + subtle starburst & orbit accent
         ctx.fillStyle = 'rgba(244, 241, 234, 0.09)';
         for (let hx = 16; hx < w - 16; hx += 12) {
           ctx.fillRect(hx, 14, 1.5, 1.5);
           ctx.fillRect(hx + 6, 22, 1.5, 1.5);
         }
 
-        const sunX = w - 74;
-        const sunY = 54;
+        const sunX = w - 68;
+        const sunY = 52;
         ctx.beginPath();
-        ctx.arc(sunX, sunY, 18, 0, Math.PI * 2);
+        ctx.arc(sunX, sunY, 16, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(230, 59, 46, 0.16)';
         ctx.fill();
         ctx.beginPath();
         ctx.setLineDash([3, 3]);
-        ctx.arc(sunX, sunY, 24, 0, Math.PI * 2);
+        ctx.arc(sunX, sunY, 23, 0, Math.PI * 2);
         ctx.strokeStyle = 'rgba(230, 59, 46, 0.35)';
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Speed lines when moving
+        // Speed lines scaling subtly with speed
         if (sim.status === 'playing') {
-          ctx.fillStyle = 'rgba(244, 241, 234, 0.14)';
+          const speedRatio = (sim.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED);
+          ctx.fillStyle = `rgba(244, 241, 234, ${0.12 + speedRatio * 0.16})`;
           const speedLines = [
-            { y: 42, len: 26, offset: 0.2 },
-            { y: 74, len: 42, offset: 0.55 },
-            { y: 102, len: 18, offset: 0.82 },
+            { y: 38, len: 26, offset: 0.18 },
+            { y: 66, len: 42, offset: 0.52 },
+            { y: 94, len: 20, offset: 0.78 },
+            { y: 118, len: 34, offset: 0.36 },
           ];
           for (const sl of speedLines) {
             const lx =
               ((w - ((sim.speedLineOffset + w * sl.offset) % w)) + w) % w;
-            ctx.fillRect(lx, sl.y, sl.len, 1.5);
+            ctx.fillRect(lx, sl.y, sl.len + speedRatio * 18, 1.5);
           }
         }
 
-        // Ground ruler line & scrolling distance ticks
-        ctx.fillStyle = 'rgba(244, 241, 234, 0.45)';
+        // Ground track line & distance markers
+        ctx.fillStyle = 'rgba(244, 241, 234, 0.48)';
         ctx.fillRect(0, GROUND_Y, w, 1.5);
 
         for (let tx = -sim.groundOffset; tx < w; tx += 24) {
           const isMajor = Math.abs(Math.round(tx + sim.groundOffset) % 48) < 2;
           ctx.fillStyle = isMajor
             ? 'rgba(230, 59, 46, 0.65)'
-            : 'rgba(244, 241, 234, 0.2)';
+            : 'rgba(244, 241, 234, 0.22)';
           ctx.fillRect(Math.round(tx), GROUND_Y + 4, 2, isMajor ? 7 : 4);
         }
 
-        // Geometric Box Obstacles
+        // Strictly grounded geometric block obstacles
         for (const obs of sim.obstacles) {
+          const ox = Math.round(obs.x);
           const oy = GROUND_Y - obs.height;
-          // Crisp monochrome box
-          ctx.fillStyle = '#18181B';
-          ctx.fillRect(Math.round(obs.x), oy, obs.width, obs.height);
-          ctx.strokeStyle = '#F4F1EA';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(
-            Math.round(obs.x) + 0.75,
-            oy + 0.75,
-            obs.width - 1.5,
-            obs.height - 1.5
-          );
 
-          // Editorial halftone fill inside box + vermilion corner cap
-          ctx.fillStyle = 'rgba(244, 241, 234, 0.22)';
-          for (let py = oy + 8; py < GROUND_Y - 4; py += 5) {
-            for (let px = obs.x + 5; px < obs.x + obs.width - 4; px += 5) {
-              ctx.fillRect(Math.round(px), py, 1.5, 1.5);
+          if (obs.variant === 'stepped') {
+            // Stepped geometric twin block grounded firmly on track
+            const leftW = 16;
+            const leftH = 22;
+            const rightW = obs.width - leftW;
+            const rightH = obs.height;
+
+            ctx.fillStyle = '#18181B';
+            ctx.fillRect(ox, GROUND_Y - leftH, leftW, leftH);
+            ctx.fillRect(ox + leftW, oy, rightW, rightH);
+
+            ctx.strokeStyle = '#F4F1EA';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(ox + 0.75, GROUND_Y - leftH + 0.75, leftW - 1, leftH - 1.5);
+            ctx.strokeRect(
+              ox + leftW + 0.25,
+              oy + 0.75,
+              rightW - 1,
+              rightH - 1.5
+            );
+
+            ctx.fillStyle = '#E63B2E';
+            ctx.fillRect(ox, GROUND_Y - leftH, leftW, 3);
+            ctx.fillRect(ox + leftW, oy, rightW, 4);
+          } else {
+            ctx.fillStyle = '#18181B';
+            ctx.fillRect(ox, oy, obs.width, obs.height);
+            ctx.strokeStyle = '#F4F1EA';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(ox + 0.75, oy + 0.75, obs.width - 1.5, obs.height - 1.5);
+
+            // Halftone inner fill + vermilion top registration cap
+            ctx.fillStyle = 'rgba(244, 241, 234, 0.22)';
+            for (let py = oy + 8; py < GROUND_Y - 4; py += 5) {
+              for (let px = ox + 5; px < ox + obs.width - 4; px += 5) {
+                ctx.fillRect(px, py, 1.5, 1.5);
+              }
             }
+            ctx.fillStyle = '#E63B2E';
+            ctx.fillRect(ox, oy, obs.width, 4);
           }
-          ctx.fillStyle = '#E63B2E';
-          ctx.fillRect(Math.round(obs.x), oy, obs.width, 4);
         }
 
-        // Dust particles
+        // Pixel dust particles
         for (const p of sim.dust) {
           ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
           ctx.fillStyle = p.accent ? '#E63B2E' : '#F4F1EA';
-          ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 3);
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), 2.5, 2.5);
         }
         ctx.globalAlpha = 1;
 
-        // Pixel-Art Cat Sprite
+        // Draw Pixel-Art Cat Sprite
         let sprite: string[];
         if (sim.status === 'gameover') {
           sprite = CAT_HIT_SPRITE;
         } else if (!sim.isGrounded) {
           sprite = CAT_JUMP_SPRITE;
         } else {
-          sprite = [
-            ...CAT_HEAD_AND_TORSO,
-            ...(sim.legFrame === 0 ? CAT_LEGS_RUN_A : CAT_LEGS_RUN_B),
-          ];
+          sprite = CAT_RUN_FRAMES[sim.legFrame];
         }
 
-        const squashX = sim.landingTimer > 0 ? 1.08 : 1;
-        const squashY = sim.landingTimer > 0 ? 0.9 : 1;
+        const squashX = sim.landingTimer > 0 ? 1.12 : 1;
+        const squashY = sim.landingTimer > 0 ? 0.86 : 1;
         drawCatSprite(
           ctx,
           sprite,
@@ -592,14 +685,14 @@ export default function CatRunnerGame() {
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [persistBestScore, spawnDust]);
+  }, [persistBestScore, spawnDust, playJump, playHit]);
 
   const formattedScore = String(score).padStart(5, '0');
   const formattedBest = String(bestScore).padStart(5, '0');
 
   return (
     <div className="border border-[#F4F1EA]/15 bg-[#111113] p-4">
-      {/* Compact Arcade Zine Header */}
+      {/* Compact Arcade Header */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[11px] tracking-wider">
         <div className="flex items-center gap-2">
           <span className="inline-block h-2 w-2 bg-[#E63B2E]" aria-hidden="true" />
@@ -631,10 +724,7 @@ export default function CatRunnerGame() {
         onPointerUp={() => cutJumpShort()}
         className="relative w-full cursor-pointer select-none overflow-hidden border border-[#F4F1EA]/20 bg-[#0D0D0F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
       >
-        <canvas
-          ref={canvasRef}
-          className="block h-[176px] w-full"
-        />
+        <canvas ref={canvasRef} className="block h-[176px] w-full" />
 
         {/* Idle Start Overlay */}
         {status === 'idle' && (
@@ -662,7 +752,7 @@ export default function CatRunnerGame() {
                 containerRef.current?.focus({ preventScroll: true });
                 startOrJump();
               }}
-              className="mt-3 inline-flex items-center gap-1.5 border border-[#E63B2E] bg-[#E63B2E] px-3.5 py-1.5 font-mono-tabular text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors hover:bg-[#F4F1EA] hover:text-[#0A0A0B]"
+              className="mt-3 inline-flex min-h-[38px] items-center gap-1.5 border border-[#E63B2E] bg-[#E63B2E] px-3.5 py-1.5 font-mono-tabular text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors hover:bg-[#F4F1EA] hover:text-[#0A0A0B]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Restart</span>

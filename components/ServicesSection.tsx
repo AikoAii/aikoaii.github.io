@@ -2,14 +2,11 @@
 
 import { motion } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
-import { JapaneseZineStamp } from '@/components/EditorialMotifs';
-
-const ROW_JP_LABELS: Record<string, string> = {
-  '01': '開発',
-  '02': '遊戯',
-  '03': '写真',
-  '04': '音楽',
-};
+import {
+  ChevronStreak,
+  CutoutStamp,
+  SparkleBurst,
+} from '@/components/EditorialGfx';
 
 export default function ServicesSection() {
   const { services } = portfolioConfig;
@@ -17,7 +14,7 @@ export default function ServicesSection() {
   return (
     <section
       id="services"
-      className="relative w-full scroll-mt-16 bg-[#0A0A0B] py-20 text-[#F4F1EA] zine-grain md:py-32"
+      className="relative w-full scroll-mt-16 overflow-hidden bg-[#0A0A0B] py-20 text-[#F4F1EA] zine-grain md:py-32"
     >
       <div className="mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10">
         {/* Section Header */}
@@ -30,7 +27,7 @@ export default function ServicesSection() {
               aria-hidden="true"
               className="inline-block h-2.5 w-2.5 bg-[#E63B2E]"
             />
-            <JapaneseZineStamp kanji="開発 · 実験" />
+            <CutoutStamp code="02" label="CAPABILITIES" />
           </div>
           <span className="font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
             02 · {services.sectionSubtitle.toUpperCase()}
@@ -58,22 +55,20 @@ export default function ServicesSection() {
                 className="pointer-events-none absolute left-0 top-0 h-[1px] w-full origin-left scale-x-0 bg-[#E63B2E]/70 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100"
               />
 
-              {/* Number, Japanese Kanji Tag & Category Title */}
+              {/* Number, Hover Sparkle & Category Title */}
               <div className="flex items-baseline gap-4 md:col-span-5 md:gap-5">
-                <div className="flex shrink-0 items-baseline gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <span className="font-mono-tabular text-sm font-medium text-[#8E8C86] transition-colors duration-200 group-hover:text-[#E63B2E]">
                     {item.index}.
                   </span>
-                  <span
-                    aria-hidden="true"
-                    className="font-jp text-[11px] text-[#8E8C86]/65 transition-colors duration-200 group-hover:text-[#E63B2E]"
-                  >
-                    {ROW_JP_LABELS[item.index] ?? ''}
-                  </span>
+                  <SparkleBurst className="h-3 w-3 scale-75 text-[#E63B2E] opacity-0 transition-all duration-200 group-hover:rotate-45 group-hover:scale-100 group-hover:opacity-100" />
                 </div>
-                <h3 className="text-balance text-xl font-semibold tracking-tight text-[#F4F1EA] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-1.5 md:text-2xl">
-                  {item.title}
-                </h3>
+                <div className="flex items-center gap-3">
+                  <h3 className="text-balance text-xl font-semibold tracking-tight text-[#F4F1EA] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-1.5 md:text-2xl">
+                    {item.title}
+                  </h3>
+                  <ChevronStreak className="hidden h-3 w-8 shrink-0 text-[#E63B2E] opacity-0 transition-opacity duration-200 group-hover:opacity-100 lg:block" />
+                </div>
               </div>
 
               {/* Honest Natural Description */}
