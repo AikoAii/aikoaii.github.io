@@ -33,16 +33,21 @@ export interface ProjectGalleryItem {
   role: string;
   summary: string;
   stack: string[];
-  aspectRatio: '16:9' | '4:3' | '3:4';
+  aspectRatio: '16:9' | '4:3' | '3:4' | '9:16';
   slotLabel: string;
   imageSrc: string;
   liveUrl: string;
+  repoUrl?: string;
 }
+
+export type JournalGfxTheme = 'urban' | 'landscape' | 'everyday' | 'human';
 
 export interface PhotoJournalItem {
   id: string;
   frameCode: string;
   title: string;
+  themeLabel: string;
+  gfxTheme: JournalGfxTheme;
   caption: string;
   date: string;
   location: string;
@@ -185,48 +190,75 @@ export const portfolioConfig: PortfolioConfig = {
     floatingLabel: 'CODE · FRAME · SOUND',
   },
   services: {
-    sectionTitle: 'Capabilities',
-    sectionSubtitle: 'Selected Disciplines',
+    sectionTitle: 'Explore',
+    sectionSubtitle: 'Creative Practice',
     items: [
       {
         index: '01',
-        title: 'Interface Design',
+        title: 'Programming & Software Development',
         summary:
-          '[Placeholder description: Art-directed web interfaces, editorial layouts, and component systems crafted in Figma with clear typographic hierarchy.]',
-        deliverables: ['Design Systems', 'Landing Pages', 'Interactive Prototypes'],
+          'Exploring software development across multiple programming languages, from low-level programming and system architecture to building applications and development tools.',
+        deliverables: [
+          'C',
+          'C++',
+          'Rust',
+          'JavaScript',
+          'TypeScript',
+          'Python',
+          'Low-Level Programming',
+          'System Architecture',
+          'Application Development',
+        ],
       },
       {
         index: '02',
-        title: 'Frontend Engineering',
+        title: 'Indie Game Development',
         summary:
-          '[Placeholder description: Translating visual designs into fast, accessible, responsive production applications using modern React and TypeScript.]',
-        deliverables: ['Next.js / React', 'Responsive Architecture', 'Performance'],
+          'Designing and prototyping interactive games, exploring gameplay mechanics, game systems, physics, and 2D/3D asset creation.',
+        deliverables: [
+          'Game Design',
+          'Gameplay Mechanics',
+          'Game Systems',
+          'Prototyping',
+          'Game Physics',
+          '3D Modelling',
+        ],
       },
       {
         index: '03',
-        title: 'End-to-End Production',
+        title: 'Photography & Visual Storytelling',
         summary:
-          '[Placeholder description: Full-cycle product execution from early wireframes and art direction through deployment and micro-interaction tuning.]',
-        deliverables: ['Concept to Launch', 'Creative Direction', 'Technical Polish'],
+          'Observing light, colors, and composition to capture meaningful moments and tell visual stories through photography and thoughtful editing.',
+        deliverables: [
+          'Composition',
+          'Lighting',
+          'Color Grading',
+          'Visual Storytelling',
+        ],
       },
       {
         index: '04',
-        title: 'Motion & Interaction',
+        title: 'Music & Guitar',
         summary:
-          '[Placeholder description: Scroll-driven choreography, tactile hover states, and fluid layout transitions tuned with restraint and clarity.]',
-        deliverables: ['Scroll Choreography', 'Micro-Interactions', 'Visual Pacing'],
+          'Playing guitar and exploring different musical instruments, arranging songs, and experimenting with melody, harmony, rhythm, and sound.',
+        deliverables: [
+          'Guitar',
+          'Multi-Instrumental',
+          'Song Arrangement',
+          'Music Composition',
+        ],
       },
     ],
   },
   featuredProject: {
     marqueeText: 'LATEST PROJECT · SELECTED CASE STUDY · FEATURED BUILD',
-    title: '[FEATURED PROJECT TITLE]',
+    title: 'NURONEKO',
     year: '2026',
-    discipline: 'Creative Development / UI Design',
+    discipline: 'Linux Desktop Environment / Dotfiles',
     summary:
-      '[Featured project summary placeholder: Describe the design challenge, interaction model, and frontend architecture behind your flagship build. Drop your real screenshot path into `imageSrc` inside portfolio-config.ts.]',
-    stack: ['Next.js', 'TypeScript', 'Motion', 'Tailwind CSS'],
-    slotLabel: 'FEATURED MEDIA SLOT · 16:9',
+      'A modular Linux desktop environment and dotfiles project built around Hyprland, focused on customization, modularity, and desktop experience.',
+    stack: ['Artix Linux', 'Hyprland', 'Shell', 'Lua', 'Rust'],
+    slotLabel: 'NURONEKO · DESKTOP SCREENSHOT',
     imageSrc: '',
     liveUrl: '',
     repoUrl: '',
@@ -234,67 +266,23 @@ export const portfolioConfig: PortfolioConfig = {
   moreProjects: {
     sectionTitle: 'More Projects',
     sectionIntro:
-      '[Editorial archive placeholder: Select any entry below to expand project notes, technical stack, and placeholder media details.]',
+      'Selected builds, prototypes, and experiments—each entry expands inline with architecture notes and repository links.',
     items: [
       {
-        id: 'project-01',
+        id: 'pawshoot',
         index: '01',
-        title: '[PROJECT TITLE 01]',
+        title: 'PAWSHOOT',
         year: '2026',
-        discipline: 'Interactive Web Experience',
-        role: 'Design & Frontend',
+        discipline: 'Game Development',
+        role: 'Gameplay & Systems Prototype',
         summary:
-          '[Project 01 description placeholder: Outline the visual concept, layout architecture, and custom motion behavior implemented for this build.]',
-        stack: ['React', 'TypeScript', 'CSS Grid'],
-        aspectRatio: '4:3',
-        slotLabel: 'PROJECT 01 MEDIA · 4:3',
+          'A C++ and Raylib 2D top-down shooter prototype exploring gameplay mechanics, player movement, and interactive game systems.',
+        stack: ['C++', 'Raylib', 'Game Development'],
+        aspectRatio: '9:16',
+        slotLabel: 'PAWSHOOT · GAMEPLAY (540 × 960)',
         imageSrc: '',
         liveUrl: '',
-      },
-      {
-        id: 'project-02',
-        index: '02',
-        title: '[PROJECT TITLE 02]',
-        year: '2025',
-        discipline: 'Editorial Microsite',
-        role: 'Art Direction & Code',
-        summary:
-          '[Project 02 description placeholder: Summarize typography choices, scroll pacing, and responsive grid refinements.]',
-        stack: ['Next.js', 'Motion', 'Tailwind CSS'],
-        aspectRatio: '3:4',
-        slotLabel: 'PROJECT 02 MEDIA · 3:4',
-        imageSrc: '',
-        liveUrl: '',
-      },
-      {
-        id: 'project-03',
-        index: '03',
-        title: '[PROJECT TITLE 03]',
-        year: '2025',
-        discipline: 'Design System & Web App',
-        role: 'Frontend Engineer',
-        summary:
-          '[Project 03 description placeholder: Highlight reusable UI primitives, accessibility refinements, and state orchestration.]',
-        stack: ['TypeScript', 'Component Library', 'Web APIs'],
-        aspectRatio: '16:9',
-        slotLabel: 'PROJECT 03 MEDIA · 16:9',
-        imageSrc: '',
-        liveUrl: '',
-      },
-      {
-        id: 'project-04',
-        index: '04',
-        title: '[PROJECT TITLE 04]',
-        year: '2024',
-        discipline: 'Visual Experiment',
-        role: 'Creative Coding',
-        summary:
-          '[Project 04 description placeholder: Note any shader, canvas, or experimental layout study explored in this piece.]',
-        stack: ['Canvas', 'TypeScript', 'Motion'],
-        aspectRatio: '4:3',
-        slotLabel: 'PROJECT 04 MEDIA · 4:3',
-        imageSrc: '',
-        liveUrl: '',
+        repoUrl: '',
       },
     ],
   },
@@ -304,49 +292,61 @@ export const portfolioConfig: PortfolioConfig = {
     sectionSubtitle: 'Selected Frames',
     rollLabel: 'CONTACT SHEET · ROLL 01',
     sectionDescription:
-      '[Photography note placeholder: Quiet observations in light, shadow, and architecture. Replace each slot below with your own photographs via `imageSrc`.]',
+      'Four recurring visual studies across urban geometry, quiet landscapes, everyday textures, and human presence—presented as risograph zine plates until replaced with photographs via imageSrc.',
     galleryItems: [
       {
-        id: 'frame-01',
+        id: 'urban-studies',
         frameCode: '01A',
-        title: '[FRAME TITLE 01]',
-        caption: '[Caption placeholder: Late afternoon shadows across concrete stairs.]',
-        date: '2026.02',
-        location: '[LOCATION 01]',
-        cameraMeta: '[35MM · F/2.8 · ISO 400]',
+        title: 'URBAN STUDIES',
+        themeLabel: 'ARCHITECTURE & STREET',
+        gfxTheme: 'urban',
+        caption:
+          'Concrete facades, overhead utility lines, and sharp afternoon shadows cutting across quiet city streets.',
+        date: 'SERIES 01',
+        location: 'STREET GEOMETRY',
+        cameraMeta: '35MM STUDY · CONTRAST & SHADOW',
         aspectRatio: '3:4',
         imageSrc: '',
       },
       {
-        id: 'frame-02',
+        id: 'quiet-landscapes',
         frameCode: '02A',
-        title: '[FRAME TITLE 02]',
-        caption: '[Caption placeholder: Rain reflections along an empty evening crossing.]',
-        date: '2026.01',
-        location: '[LOCATION 02]',
-        cameraMeta: '[50MM · F/2.0 · ISO 800]',
+        title: 'QUIET LANDSCAPES',
+        themeLabel: 'NATURE & HORIZON',
+        gfxTheme: 'landscape',
+        caption:
+          'Distant ridgelines, wind-bent trees, and unhurried skies observed in stillness before dusk.',
+        date: 'SERIES 02',
+        location: 'OPEN HORIZON',
+        cameraMeta: '50MM STUDY · TREES & ATMOSPHERE',
         aspectRatio: '16:10',
         imageSrc: '',
       },
       {
-        id: 'frame-03',
+        id: 'everyday-fragments',
         frameCode: '03A',
-        title: '[FRAME TITLE 03]',
-        caption: '[Caption placeholder: Monochrome window light and quiet interior geometry.]',
-        date: '2025.11',
-        location: '[LOCATION 03]',
-        cameraMeta: '[28MM · F/4.0 · ISO 200]',
+        title: 'EVERYDAY FRAGMENTS',
+        themeLabel: 'STILL LIFE & TEXTURE',
+        gfxTheme: 'everyday',
+        caption:
+          'Window light falling across ceramic cups, open paper pages, and small tactile details of daily routine.',
+        date: 'SERIES 03',
+        location: 'TABLETOP STUDY',
+        cameraMeta: '35MM STUDY · OBJECTS & LIGHT',
         aspectRatio: '4:3',
         imageSrc: '',
       },
       {
-        id: 'frame-04',
+        id: 'human-moments',
         frameCode: '04A',
-        title: '[FRAME TITLE 04]',
-        caption: '[Caption placeholder: Street signage and overhead power lines at dusk.]',
-        date: '2025.10',
-        location: '[LOCATION 04]',
-        cameraMeta: '[35MM · F/2.0 · ISO 400]',
+        title: 'HUMAN MOMENTS',
+        themeLabel: 'CANDID & SILHOUETTES',
+        gfxTheme: 'human',
+        caption:
+          'Fleeting silhouettes at pedestrian crossings, brief pauses, and unposed gestures of everyday life.',
+        date: 'SERIES 04',
+        location: 'PASSING FIGURES',
+        cameraMeta: '50MM STUDY · MOTION & PRESENCE',
         aspectRatio: '3:4',
         imageSrc: '',
       },

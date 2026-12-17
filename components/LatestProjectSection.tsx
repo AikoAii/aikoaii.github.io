@@ -9,7 +9,7 @@ import ProjectMediaFrame from '@/components/ProjectMediaFrame';
 export default function LatestProjectSection() {
   const { featuredProject } = portfolioConfig;
   const containerRef = useRef<HTMLDivElement>(null);
-  const [showSlotTip, setShowSlotTip] = useState(false);
+  const [activeHint, setActiveHint] = useState<'live' | 'repo' | null>(null);
 
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -19,6 +19,7 @@ export default function LatestProjectSection() {
   const parallaxY = useTransform(scrollYProgress, [0, 1], [24, -24]);
 
   const hasLiveUrl = featuredProject.liveUrl.trim().length > 0;
+  const hasRepoUrl = featuredProject.repoUrl.trim().length > 0;
 
   return (
     <section
@@ -46,7 +47,7 @@ export default function LatestProjectSection() {
       {/* Featured Project Content */}
       <div className="mx-auto mt-16 max-w-[1440px] px-6 md:mt-20 md:px-10">
         <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Parallax Visual Frame */}
+          {/* Parallax 16:9 Visual Frame */}
           <motion.div style={{ y: parallaxY }} className="group lg:col-span-8">
             <ProjectMediaFrame
               title={featuredProject.title}
@@ -72,22 +73,22 @@ export default function LatestProjectSection() {
                 <span>{featuredProject.discipline}</span>
               </div>
 
-              <h3 className="mt-4 font-bitmap text-3xl tracking-tight text-[#0E0E10] md:text-4xl">
+              <h3 className="mt-4 font-bitmap text-3xl tracking-tight text-[#0E0E10] md:text-5xl">
                 {featuredProject.title}
               </h3>
 
-              <p className="mt-5 text-base leading-relaxed text-[#0E0E10]/80">
+              <p className="mt-5 text-base leading-[1.7] text-[#0E0E10]/85">
                 {featuredProject.summary}
               </p>
 
-              {/* Clean Unboxed Stack Metadata */}
-              <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[#0E0E10]/15 pt-4 font-mono-tabular text-xs text-[#0E0E10]/70">
+              {/* Unboxed Stack Metadata */}
+              <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-[#0E0E10]/15 pt-4 font-mono-tabular text-xs text-[#0E0E10]/75">
                 {featuredProject.stack.map((tech, idx) => (
                   <span key={tech} className="inline-flex items-center gap-2.5">
                     <span>{tech}</span>
                     {idx < featuredProject.stack.length - 1 && (
                       <span aria-hidden="true" className="text-[#E63B2E]">
-                        /
+                        ·
                       </span>
                     )}
                   </span>
@@ -95,34 +96,64 @@ export default function LatestProjectSection() {
               </div>
             </div>
 
+            {/* Action Buttons: View Project & GitHub Repository */}
             <div className="mt-8">
-              {hasLiveUrl ? (
-                <a
-                  href={featuredProject.liveUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 border border-[#0E0E10] bg-[#0A0A0B] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:bg-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
-                >
-                  <span>Inspect Project</span>
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                </a>
-              ) : (
-                <div>
+              <div className="flex flex-wrap items-center gap-3">
+                {hasLiveUrl ? (
+                  <a
+                    href={featuredProject.liveUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 border border-[#0E0E10] bg-[#0A0A0B] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:bg-[#E63B2E] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+                  >
+                    <span>View Project</span>
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => setShowSlotTip((prev) => !prev)}
-                    className="inline-flex items-center gap-2 border border-[#0E0E10] bg-[#0A0A0B] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:bg-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+                    onClick={() =>
+                      setActiveHint((prev) => (prev === 'live' ? null : 'live'))
+                    }
+                    className="inline-flex items-center gap-2 border border-[#0E0E10] bg-[#0A0A0B] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:bg-[#E63B2E] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
                   >
-                    <span>Project Link Slot</span>
+                    <span>View Project</span>
                     <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                   </button>
-                  {showSlotTip && (
-                    <p className="mt-3 font-mono-tabular text-xs text-[#0E0E10]/70">
-                      Set <code className="text-[#E63B2E]">featuredProject.liveUrl</code> in{' '}
-                      <code>lib/portfolio-config.ts</code> to link this case study.
-                    </p>
-                  )}
-                </div>
+                )}
+
+                {hasRepoUrl ? (
+                  <a
+                    href={featuredProject.repoUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 border border-[#0E0E10]/35 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#0E0E10] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+                  >
+                    <span>GitHub Repository</span>
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveHint((prev) => (prev === 'repo' ? null : 'repo'))
+                    }
+                    className="inline-flex items-center gap-2 border border-[#0E0E10]/35 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#0E0E10] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
+                  >
+                    <span>GitHub Repository</span>
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {activeHint && (
+                <p className="mt-3 font-mono-tabular text-xs text-[#0E0E10]/70">
+                  Placeholder link — set{' '}
+                  <code className="text-[#E63B2E]">
+                    featuredProject.{activeHint === 'live' ? 'liveUrl' : 'repoUrl'}
+                  </code>{' '}
+                  in <code>lib/portfolio-config.ts</code>.
+                </p>
               )}
             </div>
           </motion.div>

@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { motion } from 'motion/react';
 import { portfolioConfig } from '@/lib/portfolio-config';
+import JournalEditorialGfx from '@/components/JournalEditorialGfx';
 
 const photoAspectMap: Record<'3:4' | '4:3' | '16:10', string> = {
   '3:4': 'aspect-[3/4]',
@@ -51,7 +52,9 @@ export default function VisualJournalSection() {
                 ? 'md:col-span-7'
                 : frame.aspectRatio === '4:3'
                   ? 'md:col-span-6'
-                  : 'md:col-span-5';
+                  : idx === 3
+                    ? 'md:col-span-5 md:col-start-8'
+                    : 'md:col-span-5';
             const offsetClass = idx === 1 || idx === 3 ? 'md:mt-10' : '';
 
             return (
@@ -72,13 +75,13 @@ export default function VisualJournalSection() {
                   {/* Film Edge Markings */}
                   <div className="mb-2 flex items-center justify-between px-1 font-mono-tabular text-[10px] tracking-widest text-[#F4F1EA]/65">
                     <span>
-                      <span className="text-[#E63B2E]">{frame.frameCode}</span> · FILM
-                      FRAME
+                      <span className="text-[#E63B2E]">{frame.frameCode}</span> ·{' '}
+                      {frame.themeLabel}
                     </span>
                     <span>{frame.aspectRatio}</span>
                   </div>
 
-                  {/* Image / CSS-SVG Placeholder Slot */}
+                  {/* Image or Editorial GFX Zine Print Slot */}
                   <div
                     className={`relative w-full overflow-hidden bg-[#161618] ${photoAspectMap[frame.aspectRatio]}`}
                   >
@@ -92,53 +95,64 @@ export default function VisualJournalSection() {
                         className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
                       />
                     ) : (
-                      <div className="relative flex h-full w-full flex-col justify-between p-5 text-[#F4F1EA]">
-                        {/* Viewfinder Crop Ticks */}
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-3 top-3 h-3 w-3 border-l border-t border-[#F4F1EA]/40 transition-colors duration-200 group-hover:border-[#E63B2E]"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute right-3 top-3 h-3 w-3 border-r border-t border-[#F4F1EA]/40 transition-colors duration-200 group-hover:border-[#E63B2E]"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute bottom-3 left-3 h-3 w-3 border-b border-l border-[#F4F1EA]/40 transition-colors duration-200 group-hover:border-[#E63B2E]"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute bottom-3 right-3 h-3 w-3 border-b border-r border-[#F4F1EA]/40 transition-colors duration-200 group-hover:border-[#E63B2E]"
+                      <div className="relative h-full w-full overflow-hidden">
+                        {/* Theme-Specific Editorial Risograph / Halftone Artwork */}
+                        <JournalEditorialGfx
+                          theme={frame.gfxTheme}
+                          frameCode={frame.frameCode}
                         />
 
-                        {/* Center Viewfinder Reticle */}
+                        {/* CSS Risograph Grain & Halftone Texture Overlay */}
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-35 transition-opacity duration-200 group-hover:opacity-80"
-                        >
-                          <div className="relative h-12 w-12 rounded-full border border-[#F4F1EA]/30">
-                            <span className="absolute left-1/2 top-1/2 h-3 w-px -translate-x-1/2 -translate-y-1/2 bg-[#E63B2E]" />
-                            <span className="absolute left-1/2 top-1/2 h-px w-3 -translate-x-1/2 -translate-y-1/2 bg-[#E63B2E]" />
-                          </div>
-                        </div>
+                          className="pointer-events-none absolute inset-0 opacity-35 mix-blend-multiply"
+                          style={{
+                            backgroundImage:
+                              'radial-gradient(rgba(14, 14, 16, 0.22) 0.75px, transparent 0)',
+                            backgroundSize: '6px 6px',
+                          }}
+                        />
 
-                        <div className="flex items-center justify-between font-mono-tabular text-[10px] text-[#8E8C86]">
-                          <span>PHOTO SLOT</span>
-                          <span>{frame.frameCode}</span>
-                        </div>
+                        {/* Subtle Paper Vignette Edge */}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 border border-[#0E0E10]/15"
+                        />
 
-                        <div className="relative z-10 text-center">
-                          <p className="font-bitmap text-base tracking-wide text-[#F4F1EA]">
-                            {frame.title}
-                          </p>
-                          <p className="mt-1 font-mono-tabular text-[11px] text-[#8E8C86]">
-                            Set imageSrc in portfolio-config.ts
-                          </p>
-                        </div>
+                        {/* Viewfinder Crop Marks */}
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-2.5 top-2.5 h-3 w-3 border-l border-t border-[#0E0E10]/65 transition-colors duration-200 group-hover:border-[#E63B2E]"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute right-2.5 top-2.5 h-3 w-3 border-r border-t border-[#0E0E10]/65 transition-colors duration-200 group-hover:border-[#E63B2E]"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute bottom-2.5 left-2.5 h-3 w-3 border-b border-l transition-colors duration-200 group-hover:border-[#E63B2E] ${
+                            frame.gfxTheme === 'everyday'
+                              ? 'border-[#0E0E10]/65'
+                              : 'border-[#F3EFE6]/75'
+                          }`}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute bottom-2.5 right-2.5 h-3 w-3 border-b border-r transition-colors duration-200 group-hover:border-[#E63B2E] ${
+                            frame.gfxTheme === 'everyday'
+                              ? 'border-[#0E0E10]/65'
+                              : 'border-[#F3EFE6]/75'
+                          }`}
+                        />
 
-                        <div className="flex items-center justify-between font-mono-tabular text-[10px] text-[#8E8C86]">
-                          <span>{frame.cameraMeta}</span>
-                          <span>{frame.date}</span>
+                        {/* Editorial Zine Plate Index Stamp */}
+                        <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 font-mono-tabular text-[10px] tracking-wider">
+                          <span className="bg-[#0E0E10]/85 px-2 py-0.5 text-[#F4F1EA]">
+                            RISO PLATE · {frame.frameCode}
+                          </span>
+                          <span className="bg-[#F3EFE6]/90 px-2 py-0.5 text-[#0E0E10] transition-colors duration-200 group-hover:bg-[#E63B2E] group-hover:text-[#F4F1EA]">
+                            GFX STUDY
+                          </span>
                         </div>
                       </div>
                     )}
@@ -148,7 +162,7 @@ export default function VisualJournalSection() {
                 {/* Editorial Caption & Unboxed Metadata */}
                 <figcaption className="mt-3.5 space-y-1.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-base font-semibold tracking-tight text-[#0E0E10]">
+                    <span className="text-base font-semibold tracking-tight text-[#0E0E10] transition-colors duration-200 group-hover:text-[#E63B2E]">
                       {frame.title}
                     </span>
                     <span className="font-mono-tabular text-xs text-[#0E0E10]/60">

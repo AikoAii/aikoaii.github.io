@@ -6,14 +6,15 @@ interface ProjectMediaFrameProps {
   title: string;
   slotLabel: string;
   imageSrc?: string;
-  aspectRatio: '16:9' | '4:3' | '3:4';
+  aspectRatio: '16:9' | '4:3' | '3:4' | '9:16';
   variant?: 'dark' | 'light';
 }
 
-const aspectClassMap: Record<'16:9' | '4:3' | '3:4', string> = {
+const aspectClassMap: Record<'16:9' | '4:3' | '3:4' | '9:16', string> = {
   '16:9': 'aspect-video',
   '4:3': 'aspect-[4/3]',
   '3:4': 'aspect-[3/4]',
+  '9:16': 'aspect-[9/16]',
 };
 
 export default function ProjectMediaFrame({
