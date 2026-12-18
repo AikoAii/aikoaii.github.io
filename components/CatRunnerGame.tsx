@@ -7,25 +7,24 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { RotateCcw, Play } from 'lucide-react';
+import { RotateCcw, Play, Volume2, VolumeX } from 'lucide-react';
+import { portfolioConfig, pickText } from '@/lib/portfolio-config';
 import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
 type GameStatus = 'idle' | 'playing' | 'gameover';
 
 /**
- * 20x16 pixel-art CAT sprites facing right:
- * - Distinct pointed triangular cat ears with dark inner ear
- * - Flat/short feline face with eye (D) & tiny vermilion nose (R)
- * - Vermilion collar/scarf (R)
- * - 3-frame animated swaying tail & running paws (zero dog snout!)
+ * 20x16 refined pixel-art CAT sprites facing right:
+ * - Distinct pointed triangular cat ears with dark inner-ear shading (D)
+ * - Short feline face, dark eye (D), pixel whiskers, vermilion collar (R)
+ * - 3-frame animated tail sway & natural paw stride
  */
 const CAT_HEAD = [
   '...........W.....W..',
-  '...........WW...WW..',
-  '..........WDWW.WWDW.',
-  '..........WWWWWWWWW.',
+  '..........WDW...WDW.',
+  '..........WWWWW.WWW.',
   '..........WWWWWWWDW.',
-  '..........WWWWWWWWR.',
+  '..........DWWWWWWWR.',
   '..........WWWWWRRR..',
 ];
 
@@ -41,6 +40,7 @@ const CAT_RUN_FRAMES: string[][] = [
     '...WW....W.....W..WW',
     '..WW...............W',
     '..W.................',
+    '....................',
   ],
   [
     ...CAT_HEAD,
@@ -53,6 +53,7 @@ const CAT_RUN_FRAMES: string[][] = [
     '......WW........WW..',
     '......WW........WW..',
     '.......W.........W..',
+    '....................',
   ],
   [
     ...CAT_HEAD,
@@ -64,6 +65,7 @@ const CAT_RUN_FRAMES: string[][] = [
     '.....WW.WW...WW..WW.',
     '......W..WW..W....W.',
     '..........W..W......',
+    '....................',
     '....................',
   ],
 ];
@@ -79,15 +81,15 @@ const CAT_JUMP_SPRITE: string[] = [
   '...WW............WW.',
   '....................',
   '....................',
+  '....................',
 ];
 
 const CAT_HIT_SPRITE: string[] = [
   '...........W.....W..',
-  '...........WW...WW..',
-  '..........WDWW.WWDW.',
-  '..........WWWWWWWWW.',
+  '..........WDW...WDW.',
+  '..........WWWWW.WWW.',
   '..........WWWRWRWRW.',
-  '..........WWWWWWWWR.',
+  '..........DWWWWWWWR.',
   '..........WWWWWRRR..',
   '.WW.......WWWWWWW...',
   '..WW.....WWWWWWWWW..',
@@ -98,6 +100,7 @@ const CAT_HIT_SPRITE: string[] = [
   '...WW....W.....W..WW',
   '..WW...............W',
   '..W.................',
+  '....................',
 ];
 
 interface Obstacle {
@@ -180,15 +183,36 @@ function drawCatSprite(
 }
 
 export default function CatRunnerGame() {
+  const { ui } = portfolioConfig;
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { playJump, playHit } = usePortfolioExperience();
-  const playJumpRef = useRef(playJump);
-  const playHitRef = useRef(playHit);
+  const {
+    language,
+    catMuted,
+    toggleCatMute,
+    playCatJump,
+    playCatLand,
+    playCatScore,
+    playCatHit,
+    playCatGameOver,
+  } = usePortfolioExperience();
+
+  const soundRefs = useRef({
+    jump: playCatJump,
+    land: playCatLand,
+    score: playCatScore,
+    hit: playCatHit,
+    gameOver: playCatGameOver,
+  });
   useEffect(() => {
-    playJumpRef.current = playJump;
-    playHitRef.current = playHit;
-  }, [playJump, playHit]);
+    soundRefs.current = {
+      jump: playCatJump,
+      land: playCatLand,
+      score: playCatScore,
+      hit: playCatHit,
+      gameOver: playCatGameOver,
+    };
+  }, [playCatJump, playCatLand, playCatScore, playCatHit, playCatGameOver]);
 
   const [status, setStatus] = useState<GameStatus>('idle');
   const [score, setScore] = useState(0);
@@ -268,6 +292,7 @@ export default function CatRunnerGame() {
       sim.nextSpawnIn = 260;
       setScore(0);
       setStatus('playing');
+      soundRefs.current.jump();
       ensureRunningRef.current();
       return;
     }
@@ -284,7 +309,7 @@ export default function CatRunnerGame() {
       sim.catVy = JUMP_VELOCITY;
       sim.isGrounded = false;
       spawnDust(CAT_X + 10, GROUND_Y, 4);
-      playJumpRef.current();
+      soundRefs.current.jump();
       ensureRunningRef.current();
       return;
     }
@@ -294,7 +319,7 @@ export default function CatRunnerGame() {
       sim.isGrounded = false;
       sim.jumpBufferTimer = 0;
       spawnDust(CAT_X + 10, GROUND_Y, 4);
-      playJumpRef.current();
+      soundRefs.current.jump();
       ensureRunningRef.current();
     } else {
       sim.jumpBufferTimer = 0.11;
@@ -308,7 +333,6 @@ export default function CatRunnerGame() {
     }
   }, []);
 
-  // Keyboard bindings (scoped to visible & playing/focused arena; ignores inputs)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
@@ -366,7 +390,6 @@ export default function CatRunnerGame() {
     };
   }, [startOrJump, cutJumpShort]);
 
-  // Demand-driven 60fps Canvas Loop (runs only when visible AND active, plus single initial/resize render)
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
@@ -388,6 +411,12 @@ export default function CatRunnerGame() {
 
         const nextScore = Math.floor(sim.distance / 14);
         if (nextScore !== sim.score) {
+          if (
+            nextScore >= 100 &&
+            Math.floor(nextScore / 100) > Math.floor(sim.score / 100)
+          ) {
+            soundRefs.current.score();
+          }
           sim.score = nextScore;
           setScore(nextScore);
         }
@@ -411,11 +440,12 @@ export default function CatRunnerGame() {
           if (!wasGrounded) {
             sim.landingTimer = 0.1;
             spawnDust(CAT_X + 8, GROUND_Y, 4);
+            soundRefs.current.land();
             if (sim.jumpBufferTimer > 0) {
               sim.catVy = JUMP_VELOCITY;
               sim.isGrounded = false;
               sim.jumpBufferTimer = 0;
-              playJumpRef.current();
+              soundRefs.current.jump();
             }
           }
         } else {
@@ -495,7 +525,8 @@ export default function CatRunnerGame() {
             sim.status = 'gameover';
             sim.gameOverAt = performance.now();
             setStatus('gameover');
-            playHitRef.current();
+            soundRefs.current.hit();
+            soundRefs.current.gameOver();
             const currentBest = Math.max(sim.bestScore, readStoredBestScore());
             if (sim.score > currentBest) {
               sim.bestScore = sim.score;
@@ -740,20 +771,41 @@ export default function CatRunnerGame() {
 
   return (
     <div className="border border-[#F4F1EA]/15 bg-[#111113] p-4">
-      {/* Compact Arcade Header */}
+      {/* Compact Arcade Header with Independent Cat SFX Mute Toggle */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[11px] tracking-wider">
         <div className="flex items-center gap-2">
           <span className="inline-block h-2 w-2 bg-[#E63B2E]" aria-hidden="true" />
-          <span className="text-[#F4F1EA]">MINI GAME · CAT RUNNER</span>
+          <span className="text-[#F4F1EA]">
+            {pickText(ui.catRunnerTitle, language)}
+          </span>
         </div>
 
-        <div className="flex items-center gap-4 text-[#8E8C86]">
+        <div className="flex items-center gap-3 text-[#8E8C86]">
           <span>
-            BEST <span className="text-[#F4F1EA]">{formattedBest}</span>
+            {pickText(ui.catBestLabel, language)}{' '}
+            <span className="text-[#F4F1EA]">{formattedBest}</span>
           </span>
           <span>
-            SCORE <span className="text-[#E63B2E]">{formattedScore}</span>
+            {pickText(ui.catScoreLabel, language)}{' '}
+            <span className="text-[#E63B2E]">{formattedScore}</span>
           </span>
+          <button
+            type="button"
+            onClick={toggleCatMute}
+            aria-pressed={!catMuted}
+            aria-label={catMuted ? 'Enable Cat Runner SFX' : 'Mute Cat Runner SFX'}
+            className={`inline-flex h-7 w-7 items-center justify-center border transition-colors ${
+              !catMuted
+                ? 'border-[#E63B2E] bg-[#E63B2E]/20 text-[#F4F1EA]'
+                : 'border-[#F4F1EA]/20 text-[#8E8C86] hover:border-[#E63B2E] hover:text-[#F4F1EA]'
+            }`}
+          >
+            {catMuted ? (
+              <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5 text-[#E63B2E]" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
 
@@ -774,24 +826,23 @@ export default function CatRunnerGame() {
       >
         <canvas ref={canvasRef} className="block h-[176px] w-full" />
 
-        {/* Idle Start Overlay */}
         {status === 'idle' && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#0A0A0B]/35 px-4 text-center">
             <div className="inline-flex items-center gap-2 border border-[#F4F1EA]/30 bg-[#0A0A0B]/90 px-3.5 py-1.5 font-mono-tabular text-xs text-[#F4F1EA]">
               <Play className="h-3.5 w-3.5 text-[#E63B2E]" aria-hidden="true" />
-              <span>PRESS SPACE / ↑ / TAP TO RUN</span>
+              <span>{pickText(ui.catIdlePrompt, language)}</span>
             </div>
           </div>
         )}
 
-        {/* Game Over Overlay */}
         {status === 'gameover' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0A0B]/70 px-4 text-center">
             <p className="font-bitmap text-xl tracking-tight text-[#F4F1EA]">
-              GAME OVER
+              {pickText(ui.catGameOver, language)}
             </p>
             <p className="mt-1 font-mono-tabular text-[11px] text-[#8E8C86]">
-              SCORE {formattedScore} · BEST {formattedBest}
+              {pickText(ui.catScoreLabel, language)} {formattedScore} ·{' '}
+              {pickText(ui.catBestLabel, language)} {formattedBest}
             </p>
             <button
               type="button"
@@ -803,16 +854,16 @@ export default function CatRunnerGame() {
               className="mt-3 inline-flex min-h-[38px] items-center gap-1.5 border border-[#E63B2E] bg-[#E63B2E] px-3.5 py-1.5 font-mono-tabular text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors hover:bg-[#F4F1EA] hover:text-[#0A0A0B]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Restart</span>
+              <span>{pickText(ui.catRestart, language)}</span>
             </button>
           </div>
         )}
       </div>
 
-      {/* Subtle Controls Footer */}
-      <div className="mt-2.5 flex items-center justify-between font-mono-tabular text-[10px] tracking-wider text-[#8E8C86]">
-        <span>CONTROLS: SPACE · ↑ · CLICK / TAP</span>
-        <span>PIXEL CAT · 60FPS</span>
+      {/* Controls Footer */}
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[10px] tracking-wider text-[#8E8C86]">
+        <span>{pickText(ui.catControlsFooter, language)}</span>
+        <span>{pickText(ui.catEngineFooter, language)}</span>
       </div>
     </div>
   );

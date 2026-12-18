@@ -60,6 +60,7 @@ const notoSansJp = Noto_Sans_JP({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://aikoaii.github.io'),
   title: 'AIKO — Annur Musthofa · Creative Developer, Photographer & Musician',
   description:
     'Japanese indie editorial portfolio of Annur Musthofa (AIKO) — software engineering, indie game development, visual journal photography, and sound notes.',

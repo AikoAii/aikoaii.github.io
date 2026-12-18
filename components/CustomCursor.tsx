@@ -8,6 +8,8 @@ import {
   useReducedMotion,
   useSpring,
 } from 'motion/react';
+import { portfolioConfig, pickText } from '@/lib/portfolio-config';
+import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
 type CursorMode = 'default' | 'photo' | 'work' | 'sound';
 
@@ -19,15 +21,17 @@ interface Ripple {
 
 export default function CustomCursor() {
   const prefersReducedMotion = useReducedMotion();
+  const { language } = usePortfolioExperience();
   const [enabled, setEnabled] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [isSuppressed, setIsSuppressed] = useState(false);
   const [cursorMode, setCursorMode] = useState<CursorMode>('default');
   const [hoverKind, setHoverKind] = useState<'default' | 'interactive'>('default');
-  const [cursorLabel, setCursorLabel] = useState<string>('');
+  const [rawCursorLabel, setRawCursorLabel] = useState<string>('');
   const [ripples, setRipples] = useState<Ripple[]>([]);
 
   const coordRef = useRef<HTMLSpanElement | null>(null);
+  const labelWrapRef = useRef<HTMLSpanElement | null>(null);
   const rippleTimersRef = useRef<number[]>([]);
   const lastStateRef = useRef<{
     visible: boolean;
@@ -46,8 +50,8 @@ export default function CustomCursor() {
   const cursorX = useMotionValue(-100);
   const cursorY = useMotionValue(-100);
 
-  const smoothX = useSpring(cursorX, { stiffness: 700, damping: 44, mass: 0.22 });
-  const smoothY = useSpring(cursorY, { stiffness: 700, damping: 44, mass: 0.22 });
+  const smoothX = useSpring(cursorX, { stiffness: 720, damping: 44, mass: 0.22 });
+  const smoothY = useSpring(cursorY, { stiffness: 720, damping: 44, mass: 0.22 });
 
   useEffect(() => {
     const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -95,12 +99,17 @@ export default function CustomCursor() {
         }
         if (lastStateRef.current.label !== '') {
           lastStateRef.current.label = '';
-          setCursorLabel('');
+          setRawCursorLabel('');
         }
         return;
       }
 
-      const suppressed = Boolean(target.closest('[data-cursor-suppress="true"]'));
+      // Suppress custom cursor on native form fields, editable text, and marked suppress zones
+      const suppressed = Boolean(
+        target.closest(
+          '[data-cursor-suppress="true"], input:not([type="range"]), textarea, select, [contenteditable="true"]'
+        )
+      );
       if (suppressed !== lastStateRef.current.suppressed) {
         lastStateRef.current.suppressed = suppressed;
         setIsSuppressed(suppressed);
@@ -113,7 +122,7 @@ export default function CustomCursor() {
         }
         if (lastStateRef.current.label !== '') {
           lastStateRef.current.label = '';
-          setCursorLabel('');
+          setRawCursorLabel('');
         }
         return;
       }
@@ -131,11 +140,24 @@ export default function CustomCursor() {
         setCursorMode(nextMode);
       }
 
+      const nearRight = e.clientX > window.innerWidth - 156;
+      const nearBottom = e.clientY > window.innerHeight - 64;
+
       // Direct DOM write for zero React re-renders during crosshair coordinate tracking
       if (nextMode === 'work' && coordRef.current) {
         const px = String(Math.max(0, Math.round(e.clientX))).padStart(4, '0');
         const py = String(Math.max(0, Math.round(e.clientY))).padStart(4, '0');
         coordRef.current.textContent = `X:${px} Y:${py}`;
+        coordRef.current.style.left = nearRight ? 'auto' : '24px';
+        coordRef.current.style.right = nearRight ? '24px' : 'auto';
+        coordRef.current.style.top = nearBottom ? 'auto' : '24px';
+        coordRef.current.style.bottom = nearBottom ? '24px' : 'auto';
+      }
+
+      if (labelWrapRef.current) {
+        labelWrapRef.current.style.left = nearRight ? 'auto' : '28px';
+        labelWrapRef.current.style.right = nearRight ? '28px' : 'auto';
+        labelWrapRef.current.style.top = nearBottom ? '20px' : '-22px';
       }
 
       const labeledEl = target.closest('[data-cursor-label]');
@@ -160,7 +182,7 @@ export default function CustomCursor() {
       }
       if (nextLabel !== lastStateRef.current.label) {
         lastStateRef.current.label = nextLabel;
-        setCursorLabel(nextLabel);
+        setRawCursorLabel(nextLabel);
       }
     };
 
@@ -201,22 +223,33 @@ export default function CustomCursor() {
   }
 
   const isInteractive = hoverKind === 'interactive';
+  const cursorLabelMap = portfolioConfig.ui.cursorLabels as Record<
+    string,
+    { en: string; id: string }
+  >;
+  const displayLabel = rawCursorLabel
+    ? cursorLabelMap[rawCursorLabel]
+      ? pickText(cursorLabelMap[rawCursorLabel], language)
+      : rawCursorLabel
+    : '';
 
   return (
     <>
-      {/* Subtle Click Feedback Graphic Ripples */}
+      {/* Subtle Click Feedback Laser Ring Ripples */}
       <AnimatePresence>
         {ripples.map((r) => (
           <motion.span
             key={r.id}
             aria-hidden="true"
-            initial={{ opacity: 0.7, scale: 0.4 }}
-            animate={{ opacity: 0, scale: 2.1 }}
+            initial={{ opacity: 0.8, scale: 0.35 }}
+            animate={{ opacity: 0, scale: 2.2 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
             style={{ left: r.x, top: r.y }}
-            className="pointer-events-none fixed z-50 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#E63B2E]"
-          />
+            className="pointer-events-none fixed z-50 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#E63B2E]"
+          >
+            <span className="h-1 w-1 bg-[#E63B2E]" />
+          </motion.span>
         ))}
       </AnimatePresence>
 
@@ -228,14 +261,14 @@ export default function CustomCursor() {
           className="pointer-events-none fixed left-0 top-0 z-50 -translate-x-1/2 -translate-y-1/2"
         >
           <div className="relative flex items-center justify-center">
-            {/* MODE: DEFAULT — Minimal Circular Cursor */}
+            {/* MODE: DEFAULT */}
             {cursorMode === 'default' && (
               <motion.div
                 animate={{
-                  scale: isInteractive ? 1.5 : 1,
+                  scale: isInteractive ? 1.45 : 1,
                   borderColor: isInteractive
                     ? 'rgba(230, 59, 46, 0.95)'
-                    : 'rgba(244, 241, 234, 0.65)',
+                    : 'rgba(244, 241, 234, 0.7)',
                 }}
                 transition={{ duration: 0.14, ease: 'easeOut' }}
                 className="flex h-7 w-7 items-center justify-center rounded-full border mix-blend-difference"
@@ -244,10 +277,10 @@ export default function CustomCursor() {
               </motion.div>
             )}
 
-            {/* MODE: PHOTO — Camera / Viewfinder Focus Reticle */}
+            {/* MODE: PHOTO — Camera Reticle */}
             {cursorMode === 'photo' && (
               <motion.div
-                animate={{ scale: isInteractive ? 1.18 : 1 }}
+                animate={{ scale: isInteractive ? 1.16 : 1 }}
                 transition={{ duration: 0.15, ease: 'easeOut' }}
                 className="relative flex h-10 w-10 items-center justify-center"
               >
@@ -261,34 +294,33 @@ export default function CustomCursor() {
               </motion.div>
             )}
 
-            {/* MODE: WORK — Precision Crosshair + Live X/Y Coordinates */}
+            {/* MODE: WORK — Precision Crosshair + Edge-Aware X/Y Coordinates */}
             {cursorMode === 'work' && (
-              <div className="relative flex h-11 w-11 items-center justify-center">
-                {/* Thin Horizontal & Vertical Crosshair Lines */}
-                <span className="absolute h-px w-11 bg-[#E63B2E]/85" />
-                <span className="absolute h-11 w-px bg-[#E63B2E]/85" />
+              <div className="relative flex h-10 w-10 items-center justify-center">
+                <span className="absolute h-px w-10 bg-[#E63B2E]/85" />
+                <span className="absolute h-10 w-px bg-[#E63B2E]/85" />
                 <span
                   className={`h-3.5 w-3.5 border transition-transform duration-150 ${
                     isInteractive
                       ? 'scale-125 border-[#E63B2E]'
-                      : 'scale-100 border-[#F4F1EA]/75 mix-blend-difference'
+                      : 'scale-100 border-[#F4F1EA]/80 mix-blend-difference'
                   }`}
                 />
                 <span className="absolute h-1 w-1 bg-[#E63B2E]" />
-                {/* Real-time X / Y Readout */}
                 <span
                   ref={coordRef}
-                  className="absolute left-7 top-6 whitespace-nowrap bg-[#0A0A0B]/90 px-1.5 py-0.5 font-mono-tabular text-[9px] tracking-wider text-[#F4F1EA] ring-1 ring-[#E63B2E]/60"
+                  className="absolute whitespace-nowrap bg-[#0A0A0B]/92 px-1.5 py-0.5 font-mono-tabular text-[9px] tracking-wider text-[#F4F1EA] ring-1 ring-[#E63B2E]/70"
+                  style={{ left: '24px', top: '24px' }}
                 >
                   X:0000 Y:0000
                 </span>
               </div>
             )}
 
-            {/* MODE: SOUND — Subtle Audio-Inspired Reticle */}
+            {/* MODE: SOUND — Equalizer Reticle */}
             {cursorMode === 'sound' && (
               <motion.div
-                animate={{ scale: isInteractive ? 1.25 : 1 }}
+                animate={{ scale: isInteractive ? 1.22 : 1 }}
                 transition={{ duration: 0.14, ease: 'easeOut' }}
                 className="relative flex h-8 w-8 items-center justify-center rounded-full border border-[#E63B2E]/80"
               >
@@ -300,15 +332,22 @@ export default function CustomCursor() {
               </motion.div>
             )}
 
-            {cursorLabel && (
-              <motion.span
-                initial={{ opacity: 0, x: -4 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="absolute left-10 whitespace-nowrap border border-[#E63B2E] bg-[#0A0A0B]/95 px-1.5 py-0.5 font-mono-tabular text-[9px] font-semibold tracking-widest text-[#F4F1EA]"
-              >
-                {cursorLabel}
-              </motion.span>
-            )}
+            {/* Edge-Aware Localized Action Label */}
+            <span
+              ref={labelWrapRef}
+              className="pointer-events-none absolute whitespace-nowrap"
+              style={{ left: '28px', top: '-22px' }}
+            >
+              {displayLabel && (
+                <motion.span
+                  initial={{ opacity: 0, y: 2 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="inline-block border border-[#E63B2E] bg-[#0A0A0B]/95 px-1.5 py-0.5 font-mono-tabular text-[9px] font-semibold tracking-widest text-[#F4F1EA]"
+                >
+                  {displayLabel}
+                </motion.span>
+              )}
+            </span>
           </div>
         </motion.div>
       )}

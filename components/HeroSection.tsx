@@ -11,14 +11,15 @@ import {
   useReducedMotion,
   useSpring,
 } from 'motion/react';
-import { portfolioConfig } from '@/lib/portfolio-config';
-import heroMascotCleanImg from '@/src/assets/images/hero_mascot_clean_1797439428942.jpg';
+import { portfolioConfig, pickText } from '@/lib/portfolio-config';
 import {
   ChevronStreak,
   DoodleCrossCluster,
+  EditorialSparkGrid,
   OrbitSwoosh,
   SparkleBurst,
 } from '@/components/EditorialGfx';
+import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
 const SPOTLIGHT_RADIUS = 36;
 
@@ -42,6 +43,7 @@ const MUSTHOFA_SCRIPT_VARIANTS = [
 
 export default function HeroSection() {
   const { identity, hero } = portfolioConfig;
+  const { language, playClick, playHover } = usePortfolioExperience();
   const annurRef = useRef<HTMLSpanElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const [canHover, setCanHover] = useState(false);
@@ -52,7 +54,6 @@ export default function HeroSection() {
   const rawY = useMotionValue(-120);
   const rawRadius = useMotionValue(0);
 
-  // Pointer-reactive subtle GFX drift (desktop only)
   const gfxRawX = useMotionValue(0);
   const gfxRawY = useMotionValue(0);
   const gfxX = useSpring(gfxRawX, { stiffness: 140, damping: 24 });
@@ -173,6 +174,7 @@ export default function HeroSection() {
           <OrbitSwoosh className="absolute right-[26%] top-20 h-40 w-64 text-[#F4F1EA] opacity-40" />
           <SparkleBurst className="absolute left-[44%] top-28 h-5 w-5 text-[#E63B2E] opacity-75" />
           <DoodleCrossCluster className="absolute bottom-24 left-[52%] h-12 w-24 text-[#F4F1EA] opacity-55" />
+          <EditorialSparkGrid className="absolute left-[38%] top-[52%] h-12 w-24 text-[#F4F1EA] opacity-30" />
         </div>
       </motion.div>
 
@@ -185,23 +187,24 @@ export default function HeroSection() {
           className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-[#F4F1EA]/12 pb-4 sm:gap-4 sm:pb-5"
         >
           <p className="font-mono-tabular text-[11px] tracking-wider text-[#8E8C86] sm:text-xs">
-            {hero.kicker}
+            {pickText(hero.kicker, language)}
           </p>
-          <div className="flex items-center gap-3 font-mono-tabular text-[11px] text-[#8E8C86] sm:text-xs">
+          <div className="flex flex-wrap items-center gap-3 font-mono-tabular text-[11px] text-[#8E8C86] sm:text-xs">
             <span>{identity.location}</span>
             <span aria-hidden="true" className="text-[#E63B2E]">
               ·
             </span>
-            <span className="text-[#F4F1EA]">{identity.availability}</span>
+            <span className="text-[#F4F1EA]">
+              {pickText(identity.availability, language)}
+            </span>
           </div>
         </motion.div>
 
         {/* Asymmetric Main Composition */}
         <div className="relative z-10 my-auto grid grid-cols-1 items-end gap-8 py-8 sm:gap-10 sm:py-10 lg:grid-cols-12 lg:gap-8">
-          {/* Left Typographic Anchor */}
           <div className="lg:col-span-8">
             <h1 className="max-w-full select-none text-[clamp(2.35rem,7.5vw,7.25rem)] leading-[1.02] text-[#F4F1EA]">
-              {/* Line 1: ANNUR — Identical Sans Typography with Vermilion Circle Clipped Inside Letters */}
+              {/* Line 1: ANNUR */}
               <motion.span
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -232,7 +235,7 @@ export default function HeroSection() {
                 </span>
               </motion.span>
 
-              {/* Line 2: Musthofa — Staggered Right Offset + Locked-Baseline 2.4s Crossfade + Inline Vermilion Dot */}
+              {/* Line 2: Musthofa */}
               <motion.span
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -279,7 +282,7 @@ export default function HeroSection() {
               className="mt-3 inline-flex items-center gap-2.5 font-jp text-xs tracking-[0.22em] text-[#8E8C86] sm:text-[13px]"
             >
               <span aria-hidden="true" className="inline-block h-px w-5 bg-[#E63B2E]/70" />
-              <span>アンヌル・ムストファ</span>
+              <span>{identity.jpName}</span>
             </motion.p>
 
             <motion.div
@@ -289,32 +292,33 @@ export default function HeroSection() {
               className="mt-7 grid grid-cols-1 gap-6 md:grid-cols-12"
             >
               <p className="max-w-xl text-base leading-relaxed text-[#C9C5BC] md:col-span-7 md:text-lg">
-                {hero.introStatement}
+                {pickText(hero.introStatement, language)}
               </p>
               <div className="flex flex-col justify-end gap-1.5 font-mono-tabular text-xs tracking-wider md:col-span-5">
                 <span className="inline-flex items-center gap-2 text-[#E63B2E]">
                   <SparkleBurst className="h-3 w-3 text-[#E63B2E]" />
-                  <span>IDENTITY</span>
+                  <span>{pickText(hero.identityLabel, language)}</span>
                 </span>
-                <span className="text-[#F4F1EA]">{identity.role}</span>
+                <span className="text-[#F4F1EA]">{pickText(identity.role, language)}</span>
               </div>
             </motion.div>
           </div>
 
-          {/* Right Mascot Visual Anchor: Young Male Japanese Indie Manga Character */}
+          {/* Right Mascot Visual Anchor */}
           <motion.div
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.65, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="lg:col-span-4"
           >
-            <div className="relative mx-auto max-w-[270px] border border-[#F4F1EA]/15 bg-[#0A0A0B] p-3 sm:max-w-[330px] lg:ml-auto lg:mr-0 lg:max-w-[340px]">
-              {/* Halftone Corner Strip */}
+            <div
+              data-cursor-label="VIEW"
+              className="relative mx-auto max-w-[270px] border border-[#F4F1EA]/15 bg-[#0A0A0B] p-3 sm:max-w-[330px] lg:ml-auto lg:mr-0 lg:max-w-[340px]"
+            >
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-2.5 -top-2.5 h-10 w-10 manga-screentone-dark"
               />
-              {/* Zine Corner Registration Ticks */}
               <span
                 aria-hidden="true"
                 className="absolute -left-1.5 -top-1.5 h-3 w-3 border-l-2 border-t-2 border-[#E63B2E]"
@@ -326,8 +330,8 @@ export default function HeroSection() {
 
               <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#0A0A0B]">
                 <Image
-                  src={heroMascotCleanImg}
-                  alt="AIKO half-body young male Japanese indie manga mascot facing left, wearing over-ear headphones, holding a laptop, with a closed padded guitar gig bag on his back"
+                  src={hero.mascotImage}
+                  alt={pickText(hero.mascotAlt, language)}
                   fill
                   priority
                   referrerPolicy="no-referrer"
@@ -361,6 +365,8 @@ export default function HeroSection() {
                   href={social.href}
                   target="_blank"
                   rel="noreferrer"
+                  onMouseEnter={playHover}
+                  onClick={playClick}
                   data-cursor-label="OPEN"
                   className="text-[#F4F1EA] transition-colors duration-200 hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
                 >
@@ -377,9 +383,11 @@ export default function HeroSection() {
 
           <a
             href="#about"
+            onMouseEnter={playHover}
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               e.preventDefault();
+              playClick();
               document.getElementById('about')?.scrollIntoView({
                 behavior: prefersReducedMotion ? 'auto' : 'smooth',
                 block: 'start',
@@ -389,7 +397,7 @@ export default function HeroSection() {
             className="group inline-flex items-center gap-2 font-mono-tabular text-xs tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
           >
             <ChevronStreak className="hidden h-3.5 w-10 text-[#E63B2E] sm:block" />
-            <span>{hero.scrollLabel}</span>
+            <span>{pickText(hero.scrollLabel, language)}</span>
             <ArrowDown
               className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-y-0.5"
               aria-hidden="true"

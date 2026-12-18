@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { portfolioConfig } from '@/lib/portfolio-config';
+import { portfolioConfig, pickText } from '@/lib/portfolio-config';
 import JournalEditorialGfx from '@/components/JournalEditorialGfx';
 import { CutoutStamp, SparkleBurst } from '@/components/EditorialGfx';
 import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
@@ -20,8 +20,9 @@ export default function VisualJournalSection({
 }: {
   isFocused?: boolean;
 }) {
-  const { photography } = portfolioConfig;
-  const { exitFocusedMode, playClick, playHover } = usePortfolioExperience();
+  const { photography, ui } = portfolioConfig;
+  const { language, exitFocusedMode, playClick, playHover } =
+    usePortfolioExperience();
   const [selectedIdx, setSelectedIdx] = useState(0);
 
   if (!photography.enabled) {
@@ -31,9 +32,12 @@ export default function VisualJournalSection({
   const frames = photography.galleryItems;
   const activeFrame = frames[selectedIdx] ?? frames[0];
 
-  // Focused Page Mode: Interactive Contact-Sheet Lightbox Composition
+  // Focused Page Mode: Interactive Visual Study Contact-Sheet Lightbox
   if (isFocused && activeFrame) {
-    const hasImage = activeFrame.imageSrc.trim().length > 0;
+    const hasImage =
+      typeof activeFrame.imageSrc === 'string'
+        ? activeFrame.imageSrc.trim().length > 0
+        : Boolean(activeFrame.imageSrc);
 
     return (
       <section
@@ -52,18 +56,22 @@ export default function VisualJournalSection({
             <div className="flex flex-wrap items-baseline gap-3">
               <span className="font-mono-tabular text-xs text-[#E63B2E]">04</span>
               <h2 className="font-bitmap text-2xl tracking-tight text-[#0E0E10] sm:text-3xl">
-                {photography.sectionTitle}
+                {pickText(photography.sectionTitle, language)}
               </h2>
-              <CutoutStamp code="04" label="CONTACT SHEET" variant="light" />
+              <CutoutStamp
+                code="04"
+                label={pickText(photography.stampLabel, language)}
+                variant="light"
+              />
             </div>
             <span className="font-mono-tabular text-xs text-[#0E0E10]/65">
-              FRAME {activeFrame.frameCode} · {selectedIdx + 1} / {frames.length}
+              {pickText(ui.photoFramePrefix, language)} {activeFrame.frameCode} ·{' '}
+              {selectedIdx + 1} / {frames.length}
             </span>
           </div>
 
-          {/* Center Interactive Frame + Contact-Sheet Selector */}
+          {/* Center Interactive Plate + Contact-Sheet Selector */}
           <div className="my-auto grid grid-cols-1 items-center gap-6 py-4 lg:grid-cols-12 lg:gap-10">
-            {/* Active Frame Plate */}
             <div className="lg:col-span-7">
               <AnimatePresence mode="wait">
                 <motion.div
@@ -78,7 +86,7 @@ export default function VisualJournalSection({
                   <div className="mb-2 flex items-center justify-between px-1 font-mono-tabular text-[10px] tracking-widest text-[#F4F1EA]/65">
                     <span>
                       <span className="text-[#E63B2E]">{activeFrame.frameCode}</span> ·{' '}
-                      {activeFrame.themeLabel}
+                      {pickText(activeFrame.themeLabel, language)}
                     </span>
                     <span className="flex items-center gap-2">
                       <SparkleBurst className="h-2.5 w-2.5 text-[#E63B2E]" />
@@ -87,15 +95,21 @@ export default function VisualJournalSection({
                   </div>
 
                   <div className="relative aspect-[4/3] max-h-[340px] w-full overflow-hidden bg-[#161618] sm:max-h-[380px]">
-                    {hasImage ? (
-                      <Image
-                        src={activeFrame.imageSrc}
-                        alt={activeFrame.title}
-                        fill
-                        referrerPolicy="no-referrer"
-                        sizes="(max-width: 1024px) 100vw, 540px"
-                        className="object-cover"
-                      />
+                    {hasImage && activeFrame.imageSrc ? (
+                      <>
+                        <Image
+                          src={activeFrame.imageSrc}
+                          alt={pickText(activeFrame.title, language)}
+                          fill
+                          referrerPolicy="no-referrer"
+                          sizes="(max-width: 1024px) 100vw, 540px"
+                          className="object-cover"
+                        />
+                        <div className="pointer-events-none absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 border border-[#F4F1EA]/20 bg-[#0A0A0B]/85 px-2.5 py-0.5 font-mono-tabular text-[9px] tracking-widest text-[#F4F1EA]">
+                          <SparkleBurst className="h-2.5 w-2.5 text-[#E63B2E]" />
+                          <span>{pickText(activeFrame.studyKind, language)}</span>
+                        </div>
+                      </>
                     ) : (
                       <div className="relative h-full w-full overflow-hidden">
                         <JournalEditorialGfx
@@ -134,29 +148,29 @@ export default function VisualJournalSection({
               </AnimatePresence>
             </div>
 
-            {/* Active Caption + 4-Frame Filmstrip Selector */}
+            {/* Active Caption + 4-Frame Selector */}
             <div className="flex flex-col justify-between gap-5 lg:col-span-5">
               <div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="font-bitmap text-2xl tracking-tight text-[#0E0E10] md:text-3xl">
-                    {activeFrame.title}
+                    {pickText(activeFrame.title, language)}
                   </h3>
                   <span className="font-mono-tabular text-xs text-[#0E0E10]/60">
-                    {activeFrame.date} · {activeFrame.location}
+                    {pickText(activeFrame.seriesLabel, language)} ·{' '}
+                    {pickText(activeFrame.studyKind, language)}
                   </span>
                 </div>
                 <p className="mt-3 text-sm leading-relaxed text-[#0E0E10]/80 md:text-base">
-                  {activeFrame.caption}
+                  {pickText(activeFrame.caption, language)}
                 </p>
                 <p className="mt-2 font-mono-tabular text-[11px] text-[#0E0E10]/55">
-                  {activeFrame.cameraMeta}
+                  {pickText(activeFrame.mediumLabel, language)}
                 </p>
               </div>
 
-              {/* Filmstrip Plate Switcher */}
               <div className="border-t border-[#0E0E10]/15 pt-4">
                 <span className="mb-2.5 block font-mono-tabular text-[10px] tracking-widest text-[#0E0E10]/60">
-                  SELECT PLATE · CONTACT SHEET
+                  {pickText(ui.photoSelectPlate, language)}
                 </span>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-2">
                   {frames.map((frame, idx) => {
@@ -185,7 +199,7 @@ export default function VisualJournalSection({
                           {frame.frameCode}
                         </span>
                         <span className="mt-0.5 truncate font-bitmap text-xs tracking-tight">
-                          {frame.title}
+                          {pickText(frame.title, language)}
                         </span>
                       </button>
                     );
@@ -206,7 +220,7 @@ export default function VisualJournalSection({
               className="inline-flex items-center gap-1.5 transition-colors hover:text-[#E63B2E]"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>ESC · RETURN TO FREE SCROLL</span>
+              <span>{pickText(ui.returnToFreeScroll, language)}</span>
             </button>
 
             <div className="flex items-center gap-2">
@@ -216,11 +230,11 @@ export default function VisualJournalSection({
                   playClick();
                   setSelectedIdx((selectedIdx - 1 + frames.length) % frames.length);
                 }}
-                aria-label="Previous photo study"
+                aria-label={pickText(ui.prev, language)}
                 className="inline-flex min-h-[34px] items-center gap-1 border border-[#0E0E10]/25 px-2.5 text-[#0E0E10] transition-colors hover:border-[#E63B2E] hover:text-[#E63B2E]"
               >
                 <ArrowLeft className="h-3 w-3" aria-hidden="true" />
-                <span>PREV</span>
+                <span>{pickText(ui.prev, language)}</span>
               </button>
               <button
                 type="button"
@@ -228,10 +242,10 @@ export default function VisualJournalSection({
                   playClick();
                   setSelectedIdx((selectedIdx + 1) % frames.length);
                 }}
-                aria-label="Next photo study"
+                aria-label={pickText(ui.next, language)}
                 className="inline-flex min-h-[34px] items-center gap-1 border border-[#0E0E10]/25 px-2.5 text-[#0E0E10] transition-colors hover:border-[#E63B2E] hover:text-[#E63B2E]"
               >
-                <span>NEXT</span>
+                <span>{pickText(ui.next, language)}</span>
                 <ArrowRight className="h-3 w-3" aria-hidden="true" />
               </button>
             </div>
@@ -241,7 +255,7 @@ export default function VisualJournalSection({
     );
   }
 
-  // Default Free Scroll Mode: Mixed-Proportion Contact Sheet Grid
+  // Default Free Scroll Mode: Mixed-Proportion Visual Studies Grid
   return (
     <section
       id="journal"
@@ -253,32 +267,41 @@ export default function VisualJournalSection({
         className="pointer-events-none absolute left-0 top-0 hidden h-32 w-44 opacity-35 manga-screentone-light md:block"
       />
       <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10">
-        {/* Contact-Sheet Zine Header */}
+        {/* Header */}
         <div className="mb-12 grid grid-cols-1 gap-6 border-b border-[#0E0E10]/20 pb-6 md:mb-14 md:grid-cols-12 md:items-end">
           <div className="md:col-span-7">
             <div className="flex flex-wrap items-center gap-3 font-mono-tabular text-xs tracking-wider text-[#E63B2E]">
               <span>04</span>
               <span aria-hidden="true">·</span>
-              <span>{photography.sectionSubtitle}</span>
+              <span>{pickText(photography.sectionSubtitle, language)}</span>
               <span aria-hidden="true">·</span>
-              <span className="text-[#0E0E10]/65">{photography.rollLabel}</span>
+              <span className="text-[#0E0E10]/65">
+                {pickText(photography.rollLabel, language)}
+              </span>
             </div>
             <div className="mt-3 flex flex-wrap items-baseline gap-3">
               <h2 className="font-bitmap text-3xl tracking-tight text-[#0E0E10] sm:text-4xl md:text-6xl">
-                {photography.sectionTitle}
+                {pickText(photography.sectionTitle, language)}
               </h2>
-              <CutoutStamp code="04" label="CONTACT SHEET" variant="light" />
+              <CutoutStamp
+                code="04"
+                label={pickText(photography.stampLabel, language)}
+                variant="light"
+              />
             </div>
           </div>
           <p className="text-sm leading-relaxed text-[#0E0E10]/75 md:col-span-5">
-            {photography.sectionDescription}
+            {pickText(photography.sectionDescription, language)}
           </p>
         </div>
 
         {/* Mixed-Proportion Contact Sheet Grid */}
         <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-12 md:gap-10">
           {photography.galleryItems.map((frame, idx) => {
-            const hasImage = frame.imageSrc.trim().length > 0;
+            const hasImage =
+              typeof frame.imageSrc === 'string'
+                ? frame.imageSrc.trim().length > 0
+                : Boolean(frame.imageSrc);
             const spanClass =
               frame.aspectRatio === '16:10'
                 ? 'md:col-span-7'
@@ -302,16 +325,15 @@ export default function VisualJournalSection({
                 }}
                 className={`group ${spanClass} ${offsetClass}`}
               >
-                {/* Film Contact-Sheet Outer Frame */}
                 <div
                   data-cursor-label="VIEW"
                   className="border border-[#0E0E10]/25 bg-[#0E0E10] p-2.5 transition-colors duration-200 group-hover:border-[#E63B2E]"
                 >
-                  {/* Film Edge Markings */}
+                  {/* Plate Edge Markings */}
                   <div className="mb-2 flex items-center justify-between px-1 font-mono-tabular text-[10px] tracking-widest text-[#F4F1EA]/65">
                     <span>
                       <span className="text-[#E63B2E]">{frame.frameCode}</span> ·{' '}
-                      {frame.themeLabel}
+                      {pickText(frame.themeLabel, language)}
                     </span>
                     <span className="flex items-center gap-2">
                       <SparkleBurst className="h-2.5 w-2.5 text-[#E63B2E] opacity-65 transition-transform duration-300 group-hover:rotate-45 group-hover:opacity-100" />
@@ -319,19 +341,29 @@ export default function VisualJournalSection({
                     </span>
                   </div>
 
-                  {/* Image or Editorial GFX Zine Print Slot */}
+                  {/* Editorial Artwork or Vector Risograph Study */}
                   <div
                     className={`relative w-full overflow-hidden bg-[#161618] ${photoAspectMap[frame.aspectRatio]}`}
                   >
-                    {hasImage ? (
-                      <Image
-                        src={frame.imageSrc}
-                        alt={frame.title}
-                        fill
-                        referrerPolicy="no-referrer"
-                        sizes="(max-width: 768px) 100vw, 50vw"
-                        className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
-                      />
+                    {hasImage && frame.imageSrc ? (
+                      <>
+                        <Image
+                          src={frame.imageSrc}
+                          alt={pickText(frame.title, language)}
+                          fill
+                          referrerPolicy="no-referrer"
+                          sizes="(max-width: 768px) 100vw, 50vw"
+                          className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
+                        />
+                        <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-10 flex items-center justify-between gap-2 font-mono-tabular text-[10px] tracking-wider">
+                          <span className="bg-[#0E0E10]/85 px-2 py-0.5 text-[#F4F1EA]">
+                            {pickText(ui.photoPlateOverlay, language)} · {frame.frameCode}
+                          </span>
+                          <span className="bg-[#F3EFE6]/90 px-2 py-0.5 text-[#0E0E10] transition-colors duration-200 group-hover:bg-[#E63B2E] group-hover:text-[#F4F1EA]">
+                            {pickText(frame.studyKind, language)}
+                          </span>
+                        </div>
+                      </>
                     ) : (
                       <div className="relative h-full w-full overflow-hidden">
                         <JournalEditorialGfx
@@ -349,11 +381,6 @@ export default function VisualJournalSection({
                           }}
                         />
 
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 border border-[#0E0E10]/15"
-                        />
-
                         <span
                           aria-hidden="true"
                           className="pointer-events-none absolute left-2.5 top-2.5 h-3 w-3 border-l border-t border-[#0E0E10]/65 transition-colors duration-200 group-hover:border-[#E63B2E]"
@@ -364,19 +391,11 @@ export default function VisualJournalSection({
                         />
                         <span
                           aria-hidden="true"
-                          className={`pointer-events-none absolute bottom-2.5 left-2.5 h-3 w-3 border-b border-l transition-colors duration-200 group-hover:border-[#E63B2E] ${
-                            frame.gfxTheme === 'everyday'
-                              ? 'border-[#0E0E10]/65'
-                              : 'border-[#F3EFE6]/75'
-                          }`}
+                          className="pointer-events-none absolute bottom-2.5 left-2.5 h-3 w-3 border-b border-l border-[#0E0E10]/65 transition-colors duration-200 group-hover:border-[#E63B2E]"
                         />
                         <span
                           aria-hidden="true"
-                          className={`pointer-events-none absolute bottom-2.5 right-2.5 h-3 w-3 border-b border-r transition-colors duration-200 group-hover:border-[#E63B2E] ${
-                            frame.gfxTheme === 'everyday'
-                              ? 'border-[#0E0E10]/65'
-                              : 'border-[#F3EFE6]/75'
-                          }`}
+                          className="pointer-events-none absolute bottom-2.5 right-2.5 h-3 w-3 border-b border-r border-[#0E0E10]/65 transition-colors duration-200 group-hover:border-[#E63B2E]"
                         />
 
                         <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 font-mono-tabular text-[10px] tracking-wider">
@@ -384,7 +403,7 @@ export default function VisualJournalSection({
                             RISO PLATE · {frame.frameCode}
                           </span>
                           <span className="bg-[#F3EFE6]/90 px-2 py-0.5 text-[#0E0E10] transition-colors duration-200 group-hover:bg-[#E63B2E] group-hover:text-[#F4F1EA]">
-                            GFX STUDY
+                            {pickText(frame.studyKind, language)}
                           </span>
                         </div>
                       </div>
@@ -392,21 +411,22 @@ export default function VisualJournalSection({
                   </div>
                 </div>
 
-                {/* Editorial Caption & Unboxed Metadata */}
+                {/* Editorial Caption & Honest Study Metadata */}
                 <figcaption className="mt-3.5 space-y-1.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="text-base font-semibold tracking-tight text-[#0E0E10] transition-colors duration-200 group-hover:text-[#E63B2E]">
-                      {frame.title}
+                      {pickText(frame.title, language)}
                     </span>
                     <span className="font-mono-tabular text-xs text-[#0E0E10]/60">
-                      {frame.date} · {frame.location}
+                      {pickText(frame.seriesLabel, language)} ·{' '}
+                      {pickText(frame.studyKind, language)}
                     </span>
                   </div>
                   <p className="text-sm leading-relaxed text-[#0E0E10]/75">
-                    {frame.caption}
+                    {pickText(frame.caption, language)}
                   </p>
                   <p className="font-mono-tabular text-[11px] text-[#0E0E10]/55">
-                    {frame.cameraMeta}
+                    {pickText(frame.mediumLabel, language)}
                   </p>
                 </figcaption>
               </motion.figure>

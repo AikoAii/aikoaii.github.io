@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
+import { portfolioConfig, pickText } from '@/lib/portfolio-config';
+import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
 export interface PianoKeyDef {
   id: string;
@@ -78,6 +80,8 @@ export default function InteractivePiano({
   onToggleMute,
   onActiveNotesChange,
 }: InteractivePianoProps) {
+  const { ui } = portfolioConfig;
+  const { language } = usePortfolioExperience();
   const [activeNoteIds, setActiveNoteIds] = useState<string[]>([]);
   const [isPianoFocused, setIsPianoFocused] = useState(false);
 
@@ -206,7 +210,6 @@ export default function InteractivePiano({
     syncActiveNotes();
   }, [syncActiveNotes]);
 
-  // Stop all held notes & deactivate piano focus automatically when leaving SOUND section
   useEffect(() => {
     if (!isSectionActive) {
       stopAllNotes();
@@ -217,7 +220,6 @@ export default function InteractivePiano({
     }
   }, [isSectionActive, stopAllNotes]);
 
-  // Cleanup all voices and timers on unmount
   useEffect(() => {
     const timers = cleanupTimersRef.current;
     return () => {
@@ -229,7 +231,6 @@ export default function InteractivePiano({
     };
   }, [stopAllNotes]);
 
-  // Scoped keyboard handler ONLY on the focused piano container inside SOUND (NO global window handler!)
   const handleContainerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!isSectionActive || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
 
@@ -265,13 +266,11 @@ export default function InteractivePiano({
     key: PianoKeyDef
   ) => {
     if (!isSectionActive) return;
-    // Ignore non-primary mouse buttons
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
     e.preventDefault();
     e.stopPropagation();
 
-    // Focus container without triggering mobile/desktop scroll jumps
     pianoFocusRef.current?.focus({ preventScroll: true });
 
     try {
@@ -288,7 +287,6 @@ export default function InteractivePiano({
     const noteId = pointerToNoteRef.current.get(pointerId);
     if (!noteId) return;
     pointerToNoteRef.current.delete(pointerId);
-    // Keep note sounding if another active pointer is still holding the same key
     const stillHeld = Array.from(pointerToNoteRef.current.values()).includes(noteId);
     if (!stillHeld) {
       stopNote(noteId);
@@ -299,7 +297,7 @@ export default function InteractivePiano({
 
   return (
     <div className="border-t border-[#F4F1EA]/12 pt-5">
-      {/* Compact Single-Line-Locked Synth Header & Master Volume (Zero vertical layout shift on press) */}
+      {/* Synth Header & Channel Volume */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2 font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
           <span className="shrink-0 text-[#F4F1EA]">C3–B4</span>
@@ -308,14 +306,14 @@ export default function InteractivePiano({
           </span>
           <span className="truncate">
             {activeNoteIds.length > 0
-              ? `NOTE: ${activeNoteIds.slice(0, 3).join(' ')}`
+              ? `${pickText(ui.synthNotePrefix, language)} ${activeNoteIds.slice(0, 3).join(' ')}`
               : isPianoFocused
-                ? 'KEYS ACTIVE (Z–M / Q–U)'
-                : 'TAP PIANO TO PLAY'}
+                ? pickText(ui.synthKeysActive, language)
+                : pickText(ui.synthTapHint, language)}
           </span>
         </div>
 
-        {/* Simple Master Volume Control */}
+        {/* Piano & Loops Channel Volume Control */}
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -347,7 +345,23 @@ export default function InteractivePiano({
         </div>
       </div>
 
-      {/* Focus-Scoped Interactive Piano Container (No global window keydown!) */}
+      {/* Explicit Unmute Prompt When Default-Muted */}
+      {isMuted && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border border-[#E63B2E]/35 bg-[#E63B2E]/10 px-3 py-2 font-mono-tabular text-[10px] tracking-wider">
+          <span className="text-[#F4F1EA]">
+            {pickText(ui.synthMutedBanner, language)}
+          </span>
+          <button
+            type="button"
+            onClick={onToggleMute}
+            className="border border-[#E63B2E] bg-[#E63B2E] px-2.5 py-1 text-[10px] font-semibold text-[#F4F1EA] transition-colors hover:bg-[#F4F1EA] hover:text-[#0A0A0B]"
+          >
+            {pickText(ui.synthEnableBtn, language)}
+          </button>
+        </div>
+      )}
+
+      {/* Focus-Scoped Interactive Piano Container */}
       <div
         ref={pianoFocusRef}
         tabIndex={0}
@@ -368,7 +382,6 @@ export default function InteractivePiano({
             : 'border-[#F4F1EA]/20'
         } bg-[#0A0A0B]`}
       >
-        {/* Horizontal-Scrollable Two-Octave Keybed with Fixed Geometry */}
         <div className="overflow-x-auto overscroll-x-contain">
           <div className="relative h-36 min-w-[560px] select-none bg-[#0A0A0B]">
             {/* 14 White Keys */}
@@ -380,7 +393,7 @@ export default function InteractivePiano({
                     key={key.id}
                     type="button"
                     tabIndex={-1}
-                    aria-label={`Play ${key.note} (keyboard ${key.computerKey})`}
+                    aria-label={`Play ${key.note} (${key.computerKey})`}
                     aria-pressed={isPressed}
                     onPointerDown={(e) => handleKeyPointerDown(e, key)}
                     onPointerUp={(e) => releasePointerNote(e.pointerId)}
@@ -413,7 +426,7 @@ export default function InteractivePiano({
               })}
             </div>
 
-            {/* 10 Black Keys (Static geometry, zero position shifts on press) */}
+            {/* 10 Black Keys */}
             {BLACK_KEYS.map((key) => {
               const isPressed = activeNoteIds.includes(key.id);
               const leftPct = ((key.whiteIndex + 1) / 14) * 100;
@@ -423,7 +436,7 @@ export default function InteractivePiano({
                   key={key.id}
                   type="button"
                   tabIndex={-1}
-                  aria-label={`Play ${key.note} (keyboard ${key.computerKey})`}
+                  aria-label={`Play ${key.note} (${key.computerKey})`}
                   aria-pressed={isPressed}
                   style={{ left: `${leftPct}%`, width: '4.6%', touchAction: 'manipulation' }}
                   onPointerDown={(e) => handleKeyPointerDown(e, key)}
@@ -448,10 +461,12 @@ export default function InteractivePiano({
       </div>
 
       {/* Subtle Scroll / Focus Hint */}
-      <div className="mt-2 flex items-center justify-between font-mono-tabular text-[10px] tracking-wider text-[#8E8C86]">
-        <span>SWIPE KEYBED ON SMALL SCREENS · MULTI-TOUCH READY</span>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[10px] tracking-wider text-[#8E8C86]">
+        <span>{pickText(ui.synthSwipeHint, language)}</span>
         <span className={isPianoFocused ? 'text-[#E63B2E]' : undefined}>
-          {isPianoFocused ? 'KEYBOARD FOCUS LOCKED' : 'CLICK KEYBOARD TO TYPE NOTES'}
+          {isPianoFocused
+            ? pickText(ui.synthFocusLocked, language)
+            : pickText(ui.synthClickToType, language)}
         </span>
       </div>
     </div>

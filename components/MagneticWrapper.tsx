@@ -14,6 +14,7 @@ interface MagneticWrapperProps {
   className?: string;
   strength?: number;
   withClickSound?: boolean;
+  soundKind?: 'click' | 'zap';
 }
 
 export default function MagneticWrapper({
@@ -21,11 +22,12 @@ export default function MagneticWrapper({
   className = 'inline-block',
   strength = 0.22,
   withClickSound = true,
+  soundKind = 'click',
 }: MagneticWrapperProps) {
   const ref = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const [canHover, setCanHover] = useState(false);
-  const { playClick, playHover } = usePortfolioExperience();
+  const { playClick, playHover, playZap } = usePortfolioExperience();
 
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
@@ -69,7 +71,12 @@ export default function MagneticWrapper({
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onClick={() => {
-        if (withClickSound) playClick();
+        if (!withClickSound) return;
+        if (soundKind === 'zap') {
+          playZap();
+        } else {
+          playClick();
+        }
       }}
       className={className}
     >

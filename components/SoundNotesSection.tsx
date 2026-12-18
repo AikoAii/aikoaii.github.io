@@ -1,14 +1,25 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Play, Pause, ArrowUpRight, ArrowLeft, Disc3, AudioWaveform } from 'lucide-react';
+import {
+  Play,
+  Pause,
+  ArrowUpRight,
+  ArrowLeft,
+  Disc3,
+  AudioWaveform,
+} from 'lucide-react';
 import { motion } from 'motion/react';
-import { portfolioConfig, type MusicTrackItem } from '@/lib/portfolio-config';
+import {
+  portfolioConfig,
+  pickText,
+  type MusicTrackItem,
+} from '@/lib/portfolio-config';
+import { createSynthLoopUrl, type SynthLoopAsset } from '@/lib/audio-synth';
 import InteractivePiano from '@/components/InteractivePiano';
 import { CutoutStamp, OrbitSwoosh } from '@/components/EditorialGfx';
 import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
-// Static editorial waveform profile displayed when audio and keyboard are idle
 const STATIC_WAVEFORM_BARS = [
   18, 28, 44, 24, 38, 62, 46, 22, 34, 54, 68, 42, 26, 48, 60, 32, 20, 52, 70,
   44, 30, 56, 38, 24, 46, 64, 34, 20, 42, 54, 36, 26, 44, 30, 22, 16, 28, 40,
@@ -31,49 +42,56 @@ export default function SoundNotesSection({
 }: {
   isFocused?: boolean;
 }) {
-  const { music } = portfolioConfig;
-  const { playClick, playHover, exitFocusedMode } = usePortfolioExperience();
+  const { music, ui } = portfolioConfig;
+  const {
+    language,
+    pianoMuted,
+    pianoVolume,
+    setPianoMuted,
+    setPianoVolume,
+    togglePianoMute,
+    playClick,
+    playHover,
+    playZap,
+    exitFocusedMode,
+  } = usePortfolioExperience();
 
   const sectionRef = useRef<HTMLElement>(null);
   const [isSectionVisible, setIsSectionVisible] = useState(isFocused);
   const [mobileTab, setMobileTab] = useState<'synth' | 'tracks'>('synth');
 
-  // Shared Web Audio API refs (strictly separate from UI SFX context)
+  // Shared Web Audio API refs (strictly scoped to Sound Notes piano + loop analyser)
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
   const mediaElRef = useRef<HTMLAudioElement | null>(null);
   const mediaConnectedRef = useRef(false);
+  const synthCacheRef = useRef<Map<string, SynthLoopAsset>>(new Map());
 
-  // Direct SVG bar refs for smooth 60fps waveform rendering without React re-renders
+  // Direct SVG bar refs for smooth 60fps waveform rendering
   const barRectRefs = useRef<(SVGRectElement | null)[]>([]);
   const rafRef = useRef<number | null>(null);
 
-  // Piano synth state
-  const [volume, setVolume] = useState(0.75);
-  const [isMuted, setIsMuted] = useState(false);
   const [activeNotes, setActiveNotes] = useState<string[]>([]);
 
-  const volumeRef = useRef(volume);
-  const isMutedRef = useRef(isMuted);
+  const volumeRef = useRef(pianoVolume);
+  const isMutedRef = useRef(pianoMuted);
   useEffect(() => {
-    volumeRef.current = volume;
-  }, [volume]);
+    volumeRef.current = pianoVolume;
+  }, [pianoVolume]);
   useEffect(() => {
-    isMutedRef.current = isMuted;
-  }, [isMuted]);
+    isMutedRef.current = pianoMuted;
+  }, [pianoMuted]);
 
-  // Original Track List state (single track active at a time, no autoplay)
+  // Original Track List state (single track active at a time, loop enabled, no autoplay)
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
   const [isTrackPlaying, setIsTrackPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [standbyNoticeId, setStandbyNoticeId] = useState<string | null>(null);
 
   const currentTimeRef = useRef(0);
   const durationRef = useRef(0);
 
-  // Observe whether SOUND section is currently active in viewport
   useEffect(() => {
     const el = sectionRef.current;
     if (!el) return;
@@ -145,26 +163,35 @@ export default function SoundNotesSection({
     return { ctx, masterGain, analyser };
   }, []);
 
-  // Sync piano master volume with GainNode
+  // Sync piano & <audio> loop master volume with channel controls
   useEffect(() => {
+    const target = pianoMuted ? 0 : pianoVolume;
     const ctx = audioCtxRef.current;
     const masterGain = masterGainRef.current;
-    if (!ctx || !masterGain || ctx.state === 'closed') return;
-    try {
-      const target = isMuted ? 0 : volume;
-      masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.015);
-    } catch {
-      // Ignore AudioContext error
+    if (ctx && masterGain && ctx.state !== 'closed') {
+      try {
+        masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.015);
+      } catch {
+        // Ignore AudioContext error
+      }
     }
-  }, [volume, isMuted]);
+    if (mediaElRef.current) {
+      mediaElRef.current.volume = target;
+    }
+  }, [pianoVolume, pianoMuted]);
 
-  // Cleanup AudioContext & RAF on unmount
+  // Cleanup AudioContext, generated blob URLs & RAF on unmount
   useEffect(() => {
+    const synthCache = synthCacheRef.current;
     return () => {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
+      for (const asset of synthCache.values()) {
+        URL.revokeObjectURL(asset.url);
+      }
+      synthCache.clear();
       if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
         void audioCtxRef.current.close().catch(() => {});
         audioCtxRef.current = null;
@@ -172,7 +199,7 @@ export default function SoundNotesSection({
     };
   }, []);
 
-  // Wire HTML5 <audio> events for real audio tracks
+  // Wire HTML5 <audio> events
   useEffect(() => {
     const el = mediaElRef.current;
     if (!el) return;
@@ -209,8 +236,9 @@ export default function SoundNotesSection({
     };
   }, []);
 
-  // Drive Waveform Visualizer directly from Web Audio AnalyserNode only when visible & live
-  const isLiveAudio = activeNotes.length > 0 || isTrackPlaying;
+  // Drive Waveform Visualizer directly from Web Audio AnalyserNode when visible & live
+  const isLiveAudio =
+    (!pianoMuted && activeNotes.length > 0) || (isTrackPlaying && !pianoMuted);
 
   useEffect(() => {
     const resetToStatic = () => {
@@ -308,26 +336,37 @@ export default function SoundNotesSection({
     return null;
   }
 
-  const handleToggleTrack = async (track: MusicTrackItem) => {
-    playClick();
-    const hasSrc = track.audioSrc.trim().length > 0;
-    if (!hasSrc) {
-      setStandbyNoticeId((prev) => (prev === track.id ? null : track.id));
-      return;
+  const resolveTrackUrl = (track: MusicTrackItem): string => {
+    if (track.audioSrc.trim().length > 0) {
+      return track.audioSrc;
     }
+    const existing = synthCacheRef.current.get(track.synthPreset);
+    if (existing) return existing.url;
+    const generated = createSynthLoopUrl(track.synthPreset);
+    synthCacheRef.current.set(track.synthPreset, generated);
+    return generated.url;
+  };
 
-    setStandbyNoticeId(null);
+  const handleToggleTrack = async (track: MusicTrackItem) => {
+    playZap();
     const el = mediaElRef.current;
     if (!el) return;
 
+    // Clicking play on a track is explicit user audio consent for the Piano & Loops channel
+    if (pianoMuted) {
+      setPianoMuted(false);
+    }
+
+    const srcUrl = resolveTrackUrl(track);
     const graph = ensureAudioGraph();
     if (graph && !mediaConnectedRef.current) {
       try {
         const source = graph.ctx.createMediaElementSource(el);
         source.connect(graph.analyser);
+        graph.analyser.connect(graph.ctx.destination);
         mediaConnectedRef.current = true;
       } catch {
-        // Fallback to native HTMLAudio playback if cross-origin prevents MediaElementSource
+        // Native HTMLAudio fallback
       }
     }
 
@@ -336,6 +375,7 @@ export default function SoundNotesSection({
         el.pause();
         setIsTrackPlaying(false);
       } else {
+        el.volume = pianoVolume;
         try {
           await el.play();
           setIsTrackPlaying(true);
@@ -347,7 +387,9 @@ export default function SoundNotesSection({
     }
 
     el.pause();
-    el.src = track.audioSrc;
+    el.src = srcUrl;
+    el.loop = true;
+    el.volume = pianoVolume;
     el.currentTime = 0;
     currentTimeRef.current = 0;
     durationRef.current = 0;
@@ -368,12 +410,7 @@ export default function SoundNotesSection({
     e: React.MouseEvent<HTMLButtonElement>
   ) => {
     const el = mediaElRef.current;
-    if (
-      !el ||
-      activeTrackId !== track.id ||
-      track.audioSrc.trim().length === 0 ||
-      duration <= 0
-    ) {
+    if (!el || activeTrackId !== track.id || duration <= 0) {
       return;
     }
     const rect = e.currentTarget.getBoundingClientRect();
@@ -425,7 +462,7 @@ export default function SoundNotesSection({
               <div className="flex flex-wrap items-center gap-3 font-mono-tabular text-xs tracking-wider text-[#8E8C86]">
                 <span className="text-[#E63B2E]">05</span>
                 <span aria-hidden="true">·</span>
-                <span>{music.sectionSubtitle}</span>
+                <span>{pickText(music.sectionSubtitle, language)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{music.tuning}</span>
               </div>
@@ -435,15 +472,15 @@ export default function SoundNotesSection({
                     isFocused ? 'text-2xl sm:text-3xl md:text-4xl' : 'text-3xl md:text-5xl'
                   }`}
                 >
-                  {music.sectionTitle}
+                  {pickText(music.sectionTitle, language)}
                 </h2>
-                <CutoutStamp code="05" label="SYNTH & TAPE" />
+                <CutoutStamp code="05" label={pickText(music.stampLabel, language)} />
               </div>
             </div>
 
             <div className="flex flex-col justify-between gap-2.5 lg:col-span-6 lg:items-end lg:text-right">
               <p className="max-w-xl text-xs leading-relaxed text-[#8E8C86] sm:text-sm">
-                {music.description}
+                {pickText(music.description, language)}
               </p>
               {music.externalLinkUrl.trim().length > 0 && (
                 <a
@@ -452,7 +489,7 @@ export default function SoundNotesSection({
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 font-mono-tabular text-xs text-[#F4F1EA] transition-colors hover:text-[#E63B2E]"
                 >
-                  <span>{music.externalLinkLabel}</span>
+                  <span>{pickText(music.externalLinkLabel, language)}</span>
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               )}
@@ -480,7 +517,7 @@ export default function SoundNotesSection({
                     : 'text-[#8E8C86] hover:text-[#F4F1EA]'
                 }`}
               >
-                01 · SYNTH &amp; PIANO
+                {pickText(ui.soundSynthTab, language)}
               </button>
               <button
                 type="button"
@@ -496,7 +533,7 @@ export default function SoundNotesSection({
                     : 'text-[#8E8C86] hover:text-[#F4F1EA]'
                 }`}
               >
-                02 · TAPE TRACKS
+                {pickText(ui.soundTracksTab, language)}
               </button>
             </div>
           )}
@@ -515,20 +552,23 @@ export default function SoundNotesSection({
               isFocused ? 'gap-5 lg:gap-6' : 'gap-8'
             }`}
           >
-            {/* Left: Original Track List (2–3 Slots) */}
+            {/* Left: Original Instrumental Loops */}
             <div
               className={`min-w-0 border border-[#F4F1EA]/15 bg-[#111113] p-4 sm:p-5 lg:col-span-5 ${
                 isFocused && mobileTab !== 'tracks' ? 'hidden lg:block' : 'block'
               }`}
             >
               <div className="mb-3 flex items-center justify-between border-b border-[#F4F1EA]/12 pb-2.5 font-mono-tabular text-[11px] tracking-wider">
-                <span className="text-[#F4F1EA]">ORIGINAL TRACKS · TAPE LOG</span>
-                <span className="text-[#E63B2E]">{music.tracks.length} SLOTS</span>
+                <span className="text-[#F4F1EA]">
+                  {pickText(ui.soundTrackLogHeader, language)}
+                </span>
+                <span className="text-[#E63B2E]">
+                  {pickText(ui.soundSlotsLabel, language)}
+                </span>
               </div>
 
               <div className="divide-y divide-[#F4F1EA]/10">
                 {music.tracks.map((track) => {
-                  const hasSrc = track.audioSrc.trim().length > 0;
                   const isThisActive = activeTrackId === track.id;
                   const isThisPlaying = isThisActive && isTrackPlaying;
                   const trackProgressPct =
@@ -546,7 +586,7 @@ export default function SoundNotesSection({
                           <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-[10px] tracking-wider text-[#8E8C86]">
                             <span className="text-[#E63B2E]">{track.index}</span>
                             <span aria-hidden="true">·</span>
-                            <span>{track.genre}</span>
+                            <span>{pickText(track.genre, language)}</span>
                             <span aria-hidden="true">·</span>
                             <span>{track.bpm} BPM</span>
                           </div>
@@ -567,18 +607,12 @@ export default function SoundNotesSection({
                             onMouseEnter={playHover}
                             data-cursor-label="PLAY"
                             aria-label={
-                              hasSrc
-                                ? isThisPlaying
-                                  ? `Pause ${track.title}`
-                                  : `Play ${track.title}`
-                                : `${track.title} awaiting audio file`
+                              isThisPlaying ? `Pause ${track.title}` : `Play ${track.title}`
                             }
                             className={`inline-flex h-10 w-10 items-center justify-center border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E] ${
                               isThisPlaying
                                 ? 'border-[#E63B2E] bg-[#E63B2E] text-[#F4F1EA]'
-                                : hasSrc
-                                  ? 'border-[#F4F1EA]/25 bg-[#F4F1EA] text-[#0A0A0B] hover:border-[#E63B2E] hover:bg-[#E63B2E] hover:text-[#F4F1EA]'
-                                  : 'border-[#F4F1EA]/15 bg-transparent text-[#8E8C86] hover:border-[#E63B2E] hover:text-[#F4F1EA]'
+                                : 'border-[#F4F1EA]/25 bg-[#F4F1EA] text-[#0A0A0B] hover:border-[#E63B2E] hover:bg-[#E63B2E] hover:text-[#F4F1EA]'
                             }`}
                           >
                             {isThisPlaying ? (
@@ -590,26 +624,19 @@ export default function SoundNotesSection({
                         </div>
                       </div>
 
-                      {/* Track Progress Bar */}
+                      {/* Seekable Track Progress Bar */}
                       <button
                         type="button"
                         onClick={(e) => handleSeekTrack(track, e)}
-                        disabled={!hasSrc || !isThisActive}
+                        disabled={!isThisActive}
                         aria-label={`Track progress for ${track.title}`}
-                        className="mt-2 block h-1.5 w-full overflow-hidden bg-[#F4F1EA]/10 text-left disabled:cursor-default"
+                        className="mt-2 block h-2 w-full overflow-hidden bg-[#F4F1EA]/10 text-left disabled:cursor-default"
                       >
                         <span
                           className="block h-full bg-[#E63B2E] transition-[width] duration-150"
                           style={{ width: `${trackProgressPct}%` }}
                         />
                       </button>
-
-                      {standbyNoticeId === track.id && !hasSrc && (
-                        <p className="mt-2 font-mono-tabular text-[10px] text-[#8E8C86]">
-                          Slot ready — set <span className="text-[#E63B2E]">audioSrc</span>{' '}
-                          for {track.title} in lib/portfolio-config.ts.
-                        </p>
-                      )}
                     </div>
                   );
                 })}
@@ -627,7 +654,7 @@ export default function SoundNotesSection({
               {/* Waveform Header */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F4F1EA]/12 pb-2.5">
                 <div className="flex items-center gap-2.5">
-                  {isTrackPlaying ? (
+                  {isTrackPlaying && !pianoMuted ? (
                     <Disc3
                       className="h-4 w-4 animate-spin text-[#E63B2E]"
                       aria-hidden="true"
@@ -635,25 +662,29 @@ export default function SoundNotesSection({
                   ) : (
                     <AudioWaveform
                       className={`h-4 w-4 ${
-                        activeNotes.length > 0 ? 'text-[#E63B2E]' : 'text-[#8E8C86]'
+                        activeNotes.length > 0 && !pianoMuted
+                          ? 'text-[#E63B2E]'
+                          : 'text-[#8E8C86]'
                       }`}
                       aria-hidden="true"
                     />
                   )}
                   <span className="font-mono-tabular text-[11px] tracking-wider text-[#F4F1EA]">
-                    {activeNotes.length > 0
-                      ? 'WEB AUDIO · POLY SYNTH LIVE'
+                    {activeNotes.length > 0 && !pianoMuted
+                      ? pickText(ui.waveformPolyLive, language)
                       : isTrackPlaying && activeTrack
-                        ? `PLAYING · ${activeTrack.title}`
-                        : 'WAVEFORM MONITOR · STATIC TRACE'}
+                        ? `${pickText(ui.waveformPlayingPrefix, language)} · ${activeTrack.title}`
+                        : pickText(ui.waveformStaticTrace, language)}
                   </span>
                 </div>
 
                 <span className="font-mono-tabular text-[11px] text-[#8E8C86]">
                   {isLiveAudio ? (
-                    <span className="text-[#E63B2E]">SIGNAL ACTIVE</span>
+                    <span className="text-[#E63B2E]">
+                      {pickText(ui.waveformActive, language)}
+                    </span>
                   ) : (
-                    'STANDBY'
+                    pickText(ui.waveformStandby, language)
                   )}
                 </span>
               </div>
@@ -718,17 +749,17 @@ export default function SoundNotesSection({
                 </svg>
               </div>
 
-              {/* Interactive Two-Octave Piano Keyboard (Scoped to visible SOUND section) */}
+              {/* Interactive Two-Octave Piano Keyboard (independent channel control) */}
               <InteractivePiano
                 isSectionActive={isSectionVisible}
                 ensureAudioGraph={ensureAudioGraph}
-                volume={volume}
-                isMuted={isMuted}
+                volume={pianoVolume}
+                isMuted={pianoMuted}
                 onVolumeChange={(next) => {
-                  setVolume(next);
-                  if (next > 0 && isMuted) setIsMuted(false);
+                  setPianoVolume(next);
+                  if (next > 0 && pianoMuted) setPianoMuted(false);
                 }}
-                onToggleMute={() => setIsMuted((prev) => !prev)}
+                onToggleMute={togglePianoMute}
                 onActiveNotesChange={setActiveNotes}
               />
             </div>
@@ -738,7 +769,7 @@ export default function SoundNotesSection({
         {/* Focused Mode Return Strip */}
         {isFocused && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[#F4F1EA]/12 pt-3 font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
-            <span>SOUND · WEB AUDIO SYNTH &amp; TAPE</span>
+            <span>{pickText(ui.soundFooterTag, language)}</span>
             <button
               type="button"
               onClick={() => {
@@ -750,7 +781,7 @@ export default function SoundNotesSection({
               className="inline-flex min-h-[36px] items-center gap-2 border border-[#F4F1EA]/18 px-3 py-1.5 text-[#F4F1EA] transition-colors hover:border-[#E63B2E] hover:text-[#E63B2E]"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>ESC · RETURN TO FREE SCROLL</span>
+              <span>{pickText(ui.returnToFreeScroll, language)}</span>
             </button>
           </div>
         )}

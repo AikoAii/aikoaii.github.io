@@ -422,6 +422,17 @@ export default function JournalEditorialGfx({
             <rect x="7" y="-8" width="14" height="8" fill="#E63B2E" />
             <line x1="0" y1="14" x2="28" y2="14" stroke="#F1EAD8" strokeWidth="1.5" />
           </g>
+
+          {/* Risograph Editorial Starburst & Registration Cross Accents */}
+          <path
+            d="M 420 56 C 421 68 426 73 438 74 C 426 75 421 80 420 92 C 419 80 414 75 402 74 C 414 73 419 68 420 56 Z"
+            fill="#E63B2E"
+            opacity="0.88"
+          />
+          <g stroke="#0E0E10" strokeWidth="1.2" opacity="0.45">
+            <line x1="42" y1="286" x2="56" y2="286" />
+            <line x1="49" y1="279" x2="49" y2="293" />
+          </g>
         </svg>
       </div>
     );

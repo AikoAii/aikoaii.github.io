@@ -7,9 +7,15 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { SparkleBurst, ChevronStreak } from '@/components/EditorialGfx';
+import {
+  portfolioConfig,
+  pickText,
+  type Language,
+} from '@/lib/portfolio-config';
 
 export type FocusedPageKey =
   | 'about'
@@ -37,18 +43,61 @@ interface TransitionState {
   label: string;
 }
 
+interface AudioPrefsState {
+  uiMuted: boolean;
+  uiVolume: number;
+  pianoMuted: boolean;
+  pianoVolume: number;
+  catMuted: boolean;
+  catVolume: number;
+}
+
+const DEFAULT_AUDIO_PREFS: AudioPrefsState = {
+  uiMuted: true,
+  uiVolume: 0.7,
+  pianoMuted: true,
+  pianoVolume: 0.75,
+  catMuted: true,
+  catVolume: 0.75,
+};
+
+const AUDIO_STORAGE_KEY = 'aiko_audio_prefs_v1';
+const LANG_STORAGE_KEY = 'aiko_lang';
+
 interface PortfolioExperienceContextValue {
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  toggleLanguage: () => void;
   mode: NavigationMode;
   focusedPage: FocusedPageKey | null;
-  isMuted: boolean;
-  toggleMute: () => void;
   activeSection: string;
   navigateToSection: (href: string) => void;
   exitFocusedMode: () => void;
+  // Independent Audio Channel States
+  uiMuted: boolean;
+  uiVolume: number;
+  setUiMuted: (muted: boolean) => void;
+  setUiVolume: (vol: number) => void;
+  toggleUiMute: () => void;
+  pianoMuted: boolean;
+  pianoVolume: number;
+  setPianoMuted: (muted: boolean) => void;
+  setPianoVolume: (vol: number) => void;
+  togglePianoMute: () => void;
+  catMuted: boolean;
+  catVolume: number;
+  setCatMuted: (muted: boolean) => void;
+  setCatVolume: (vol: number) => void;
+  toggleCatMute: () => void;
+  // SFX Methods
   playClick: () => void;
   playHover: () => void;
-  playJump: () => void;
-  playHit: () => void;
+  playZap: () => void;
+  playCatJump: () => void;
+  playCatLand: () => void;
+  playCatScore: () => void;
+  playCatHit: () => void;
+  playCatGameOver: () => void;
 }
 
 const PortfolioExperienceContext =
@@ -76,22 +125,20 @@ const HREF_TO_PAGE: Record<string, FocusedPageKey> = {
 const OBSERVED_IDS = ['about', 'services', 'work', 'journal', 'sound', 'contact'];
 const EQUALIZER_BARS = [34, 62, 86, 48, 92, 58, 76, 40, 84, 68, 52, 78, 44, 64];
 
-const SECTION_META: Record<
-  string,
-  { kind: TransitionKind; code: string; label: string }
-> = {
-  '#top': { kind: 'vermilion-wipe', code: '00', label: 'FREE SCROLL // HERO' },
-  '#about': { kind: 'paper-wipe', code: '01', label: 'ABOUT // PROFILE' },
-  '#services': { kind: 'line-scan', code: '02', label: 'EXPLORE // PRACTICE' },
-  '#work': { kind: 'frame-reveal', code: '03', label: 'WORK // BUILDS' },
-  '#journal': {
-    kind: 'camera-shutter',
-    code: '04',
-    label: 'PHOTO // CONTACT SHEET',
-  },
-  '#sound': { kind: 'waveform', code: '05', label: 'SOUND // NOTES' },
-  '#contact': { kind: 'vermilion-wipe', code: '06', label: 'CONTACT // INBOX' },
+const SECTION_KIND_CODE: Record<string, { kind: TransitionKind; code: string }> = {
+  '#top': { kind: 'vermilion-wipe', code: '00' },
+  '#about': { kind: 'paper-wipe', code: '01' },
+  '#services': { kind: 'line-scan', code: '02' },
+  '#work': { kind: 'frame-reveal', code: '03' },
+  '#journal': { kind: 'camera-shutter', code: '04' },
+  '#sound': { kind: 'waveform', code: '05' },
+  '#contact': { kind: 'vermilion-wipe', code: '06' },
 };
+
+function clampVolume(v: unknown, fallback: number): number {
+  if (typeof v !== 'number' || Number.isNaN(v)) return fallback;
+  return Math.max(0.05, Math.min(1, v));
+}
 
 export default function PortfolioExperienceProvider({
   children,
@@ -99,7 +146,121 @@ export default function PortfolioExperienceProvider({
   children: React.ReactNode;
 }) {
   const prefersReducedMotion = useReducedMotion();
-  const [isMuted, setIsMuted] = useState(true); // UI SFX muted by default
+  const langListeners = useRef(new Set<() => void>());
+  const audioListeners = useRef(new Set<() => void>());
+  const cachedAudioRef = useRef<{ raw: string | null; value: AudioPrefsState }>({
+    raw: null,
+    value: DEFAULT_AUDIO_PREFS,
+  });
+
+  const subscribeLang = useCallback((cb: () => void) => {
+    langListeners.current.add(cb);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LANG_STORAGE_KEY) cb();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      langListeners.current.delete(cb);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const getLangSnapshot = useCallback((): Language => {
+    try {
+      const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === 'id' || saved === 'en') return saved;
+    } catch {
+      // Ignore storage error
+    }
+    return 'en';
+  }, []);
+
+  const language = useSyncExternalStore(
+    subscribeLang,
+    getLangSnapshot,
+    () => 'en' as Language
+  );
+
+  const subscribeAudio = useCallback((cb: () => void) => {
+    audioListeners.current.add(cb);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === AUDIO_STORAGE_KEY) cb();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      audioListeners.current.delete(cb);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const getAudioSnapshot = useCallback((): AudioPrefsState => {
+    try {
+      const raw = window.localStorage.getItem(AUDIO_STORAGE_KEY);
+      if (raw === cachedAudioRef.current.raw) {
+        return cachedAudioRef.current.value;
+      }
+      if (!raw) {
+        cachedAudioRef.current = { raw: null, value: DEFAULT_AUDIO_PREFS };
+        return DEFAULT_AUDIO_PREFS;
+      }
+      const parsed = JSON.parse(raw) as Partial<AudioPrefsState>;
+      const merged: AudioPrefsState = {
+        uiMuted: typeof parsed.uiMuted === 'boolean' ? parsed.uiMuted : true,
+        uiVolume: clampVolume(parsed.uiVolume, DEFAULT_AUDIO_PREFS.uiVolume),
+        pianoMuted:
+          typeof parsed.pianoMuted === 'boolean' ? parsed.pianoMuted : true,
+        pianoVolume: clampVolume(
+          parsed.pianoVolume,
+          DEFAULT_AUDIO_PREFS.pianoVolume
+        ),
+        catMuted:
+          typeof parsed.catMuted === 'boolean' ? parsed.catMuted : true,
+        catVolume: clampVolume(parsed.catVolume, DEFAULT_AUDIO_PREFS.catVolume),
+      };
+      cachedAudioRef.current = { raw, value: merged };
+      return merged;
+    } catch {
+      return DEFAULT_AUDIO_PREFS;
+    }
+  }, []);
+
+  const audioPrefs = useSyncExternalStore(
+    subscribeAudio,
+    getAudioSnapshot,
+    () => DEFAULT_AUDIO_PREFS
+  );
+
+  const writeAudioPrefs = useCallback(
+    (updater: (prev: AudioPrefsState) => AudioPrefsState) => {
+      const prev = getAudioSnapshot();
+      const next = updater(prev);
+      try {
+        const serialized = JSON.stringify(next);
+        window.localStorage.setItem(AUDIO_STORAGE_KEY, serialized);
+        cachedAudioRef.current = { raw: serialized, value: next };
+      } catch {
+        cachedAudioRef.current = { raw: null, value: next };
+      }
+      audioListeners.current.forEach((cb) => cb());
+      return next;
+    },
+    [getAudioSnapshot]
+  );
+
+  const setLanguage = useCallback((lang: Language) => {
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      // Ignore storage error
+    }
+    langListeners.current.forEach((cb) => cb());
+  }, []);
+
+  const toggleLanguage = useCallback(() => {
+    const next: Language = getLangSnapshot() === 'en' ? 'id' : 'en';
+    setLanguage(next);
+  }, [getLangSnapshot, setLanguage]);
+
   const [focusedPage, setFocusedPage] = useState<FocusedPageKey | null>(null);
   const [activeSection, setActiveSection] = useState('');
   const [transition, setTransition] = useState<TransitionState | null>(null);
@@ -108,12 +269,26 @@ export default function PortfolioExperienceProvider({
   const timersRef = useRef<number[]>([]);
   const transitionIdRef = useRef(0);
   const focusedPageRef = useRef<FocusedPageKey | null>(null);
+  const languageRef = useRef<Language>('en');
+  const audioPrefsRef = useRef<AudioPrefsState>(DEFAULT_AUDIO_PREFS);
   const lastHoverAtRef = useRef(0);
   const lastClickAtRef = useRef(0);
+  const lastZapAtRef = useRef(0);
 
   useEffect(() => {
     focusedPageRef.current = focusedPage;
   }, [focusedPage]);
+
+  useEffect(() => {
+    languageRef.current = language;
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language;
+    }
+  }, [language]);
+
+  useEffect(() => {
+    audioPrefsRef.current = audioPrefs;
+  }, [audioPrefs]);
 
   const mode: NavigationMode = focusedPage !== null ? 'focused' : 'free';
 
@@ -173,9 +348,120 @@ export default function PortfolioExperienceProvider({
     };
   }, [focusedPage]);
 
-  // Subtle synthesized UI SFX (strictly silent until user enables SFX ON)
+  const playTonePing = useCallback(
+    (freq: number, vol = 0.03) => {
+      const ctx = ensureSfxContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      } catch {
+        // Ignore AudioContext errors
+      }
+    },
+    [ensureSfxContext]
+  );
+
+  // Channel 1: UI SFX
+  const setUiMuted = useCallback(
+    (muted: boolean) => {
+      const next = writeAudioPrefs((prev) => ({ ...prev, uiMuted: muted }));
+      if (!muted) {
+        playTonePing(587.33, 0.03 * next.uiVolume);
+      }
+    },
+    [writeAudioPrefs, playTonePing]
+  );
+
+  const setUiVolume = useCallback(
+    (vol: number) => {
+      writeAudioPrefs((prev) => ({ ...prev, uiVolume: clampVolume(vol, 0.7) }));
+    },
+    [writeAudioPrefs]
+  );
+
+  const toggleUiMute = useCallback(() => {
+    const next = writeAudioPrefs((prev) => ({ ...prev, uiMuted: !prev.uiMuted }));
+    if (!next.uiMuted) {
+      playTonePing(587.33, 0.03 * next.uiVolume);
+    }
+  }, [writeAudioPrefs, playTonePing]);
+
+  // Channel 2: Piano & Loops
+  const setPianoMuted = useCallback(
+    (muted: boolean) => {
+      const next = writeAudioPrefs((prev) => ({ ...prev, pianoMuted: muted }));
+      if (!muted) {
+        playTonePing(659.25, 0.028 * next.pianoVolume);
+      }
+    },
+    [writeAudioPrefs, playTonePing]
+  );
+
+  const setPianoVolume = useCallback(
+    (vol: number) => {
+      writeAudioPrefs((prev) => ({
+        ...prev,
+        pianoVolume: clampVolume(vol, 0.75),
+      }));
+    },
+    [writeAudioPrefs]
+  );
+
+  const togglePianoMute = useCallback(() => {
+    const next = writeAudioPrefs((prev) => ({
+      ...prev,
+      pianoMuted: !prev.pianoMuted,
+    }));
+    if (!next.pianoMuted) {
+      playTonePing(659.25, 0.028 * next.pianoVolume);
+    }
+  }, [writeAudioPrefs, playTonePing]);
+
+  // Channel 3: Cat Runner SFX
+  const setCatMuted = useCallback(
+    (muted: boolean) => {
+      const next = writeAudioPrefs((prev) => ({ ...prev, catMuted: muted }));
+      if (!muted) {
+        playTonePing(783.99, 0.028 * next.catVolume);
+      }
+    },
+    [writeAudioPrefs, playTonePing]
+  );
+
+  const setCatVolume = useCallback(
+    (vol: number) => {
+      writeAudioPrefs((prev) => ({
+        ...prev,
+        catVolume: clampVolume(vol, 0.75),
+      }));
+    },
+    [writeAudioPrefs]
+  );
+
+  const toggleCatMute = useCallback(() => {
+    const next = writeAudioPrefs((prev) => ({
+      ...prev,
+      catMuted: !prev.catMuted,
+    }));
+    if (!next.catMuted) {
+      playTonePing(783.99, 0.028 * next.catVolume);
+    }
+  }, [writeAudioPrefs, playTonePing]);
+
+  // UI SFX Synthesizers
   const playClick = useCallback(() => {
-    if (isMuted) return;
+    const { uiMuted, uiVolume } = audioPrefsRef.current;
+    if (uiMuted) return;
     const nowMs = performance.now();
     if (nowMs - lastClickAtRef.current < 45) return;
     lastClickAtRef.current = nowMs;
@@ -187,21 +473,22 @@ export default function PortfolioExperienceProvider({
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(640, now);
+      osc.frequency.setValueAtTime(660, now);
       osc.frequency.exponentialRampToValueAtTime(220, now + 0.032);
-      gain.gain.setValueAtTime(0.038, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+      gain.gain.setValueAtTime(0.045 * uiVolume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.04);
+      osc.stop(now + 0.042);
     } catch {
       // Ignore AudioContext state errors
     }
-  }, [isMuted, ensureSfxContext]);
+  }, [ensureSfxContext]);
 
   const playHover = useCallback(() => {
-    if (isMuted) return;
+    const { uiMuted, uiVolume } = audioPrefsRef.current;
+    if (uiMuted) return;
     const nowMs = performance.now();
     if (nowMs - lastHoverAtRef.current < 90) return;
     lastHoverAtRef.current = nowMs;
@@ -213,21 +500,59 @@ export default function PortfolioExperienceProvider({
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(840, now);
-      osc.frequency.exponentialRampToValueAtTime(540, now + 0.018);
-      gain.gain.setValueAtTime(0.016, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(560, now + 0.018);
+      gain.gain.setValueAtTime(0.018 * uiVolume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.025);
+      osc.stop(now + 0.026);
     } catch {
       // Ignore AudioContext state errors
     }
-  }, [isMuted, ensureSfxContext]);
+  }, [ensureSfxContext]);
+
+  // Crisp short retro-tech laser zap for important CTAs, mode shifts, & actions
+  const playZap = useCallback(() => {
+    const { uiMuted, uiVolume } = audioPrefsRef.current;
+    if (uiMuted) return;
+    const nowMs = performance.now();
+    if (nowMs - lastZapAtRef.current < 65) return;
+    lastZapAtRef.current = nowMs;
+
+    const ctx = ensureSfxContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(1020, now);
+      osc.frequency.exponentialRampToValueAtTime(250, now + 0.072);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2800, now);
+      filter.frequency.exponentialRampToValueAtTime(680, now + 0.072);
+
+      gain.gain.setValueAtTime(0.042 * uiVolume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.078);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.085);
+    } catch {
+      // Ignore AudioContext state errors
+    }
+  }, [ensureSfxContext]);
 
   const playPaperWhoosh = useCallback(() => {
-    if (isMuted) return;
+    const { uiMuted, uiVolume } = audioPrefsRef.current;
+    if (uiMuted) return;
     const ctx = ensureSfxContext();
     if (!ctx) return;
     try {
@@ -243,12 +568,12 @@ export default function PortfolioExperienceProvider({
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(500, now);
-      filter.frequency.exponentialRampToValueAtTime(1600, now + 0.15);
+      filter.frequency.setValueAtTime(520, now);
+      filter.frequency.exponentialRampToValueAtTime(1650, now + 0.15);
       filter.Q.setValueAtTime(1.4, now);
 
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.setValueAtTime(0.05 * uiVolume, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
 
       noise.connect(filter);
@@ -258,10 +583,11 @@ export default function PortfolioExperienceProvider({
     } catch {
       // Ignore AudioContext state errors
     }
-  }, [isMuted, ensureSfxContext]);
+  }, [ensureSfxContext]);
 
   const playCameraShutter = useCallback(() => {
-    if (isMuted) return;
+    const { uiMuted, uiVolume } = audioPrefsRef.current;
+    if (uiMuted) return;
     const ctx = ensureSfxContext();
     if (!ctx) return;
     try {
@@ -282,7 +608,7 @@ export default function PortfolioExperienceProvider({
         filter.frequency.setValueAtTime(idx === 0 ? 1150 : 1750, now + offset);
 
         const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.06, now + offset);
+        gain.gain.setValueAtTime(0.075 * uiVolume, now + offset);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.032);
 
         src.connect(filter);
@@ -293,22 +619,22 @@ export default function PortfolioExperienceProvider({
     } catch {
       // Ignore AudioContext state errors
     }
-  }, [isMuted, ensureSfxContext]);
+  }, [ensureSfxContext]);
 
   const playWaveformBlip = useCallback(() => {
-    if (isMuted) return;
+    const { uiMuted, uiVolume } = audioPrefsRef.current;
+    if (uiMuted) return;
     const ctx = ensureSfxContext();
     if (!ctx) return;
     try {
       const now = ctx.currentTime;
-
       [329.63, 493.88].forEach((freq) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now);
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(0.024, now + 0.02);
+        gain.gain.linearRampToValueAtTime(0.03 * uiVolume, now + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -318,10 +644,35 @@ export default function PortfolioExperienceProvider({
     } catch {
       // Ignore AudioContext state errors
     }
-  }, [isMuted, ensureSfxContext]);
+  }, [ensureSfxContext]);
 
-  const playJump = useCallback(() => {
-    if (isMuted) return;
+  // Cat Runner Game Audio Engine (independent channel)
+  const playCatJump = useCallback(() => {
+    const { catMuted, catVolume } = audioPrefsRef.current;
+    if (catMuted) return;
+    const ctx = ensureSfxContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(620, now + 0.07);
+      gain.gain.setValueAtTime(0.042 * catVolume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    } catch {
+      // Ignore AudioContext errors
+    }
+  }, [ensureSfxContext]);
+
+  const playCatLand = useCallback(() => {
+    const { catMuted, catVolume } = audioPrefsRef.current;
+    if (catMuted) return;
     const ctx = ensureSfxContext();
     if (!ctx) return;
     try {
@@ -329,66 +680,92 @@ export default function PortfolioExperienceProvider({
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(260, now);
-      osc.frequency.exponentialRampToValueAtTime(520, now + 0.065);
-      gain.gain.setValueAtTime(0.035, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(72, now + 0.04);
+      gain.gain.setValueAtTime(0.036 * catVolume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.08);
+      osc.stop(now + 0.05);
     } catch {
-      // Ignore AudioContext state errors
+      // Ignore AudioContext errors
     }
-  }, [isMuted, ensureSfxContext]);
+  }, [ensureSfxContext]);
 
-  const playHit = useCallback(() => {
-    if (isMuted) return;
+  const playCatScore = useCallback(() => {
+    const { catMuted, catVolume } = audioPrefsRef.current;
+    if (catMuted) return;
+    const ctx = ensureSfxContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const notes = [659.25, 987.77];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + idx * 0.055;
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.034 * catVolume, start);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.09);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.1);
+      });
+    } catch {
+      // Ignore AudioContext errors
+    }
+  }, [ensureSfxContext]);
+
+  const playCatHit = useCallback(() => {
+    const { catMuted, catVolume } = audioPrefsRef.current;
+    if (catMuted) return;
     const ctx = ensureSfxContext();
     if (!ctx) return;
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(170, now);
-      osc.frequency.exponentialRampToValueAtTime(65, now + 0.11);
-      gain.gain.setValueAtTime(0.048, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(58, now + 0.12);
+      gain.gain.setValueAtTime(0.062 * catVolume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.13);
+      osc.stop(now + 0.14);
     } catch {
-      // Ignore AudioContext state errors
+      // Ignore AudioContext errors
     }
-  }, [isMuted, ensureSfxContext]);
+  }, [ensureSfxContext]);
 
-  const toggleMute = useCallback(() => {
-    setIsMuted((prev) => {
-      const next = !prev;
-      if (!next) {
-        const ctx = ensureSfxContext();
-        if (ctx) {
-          try {
-            const now = ctx.currentTime;
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(587.33, now);
-            gain.gain.setValueAtTime(0.028, now);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.07);
-          } catch {
-            // Ignore AudioContext state errors
-          }
-        }
-      }
-      return next;
-    });
+  const playCatGameOver = useCallback(() => {
+    const { catMuted, catVolume } = audioPrefsRef.current;
+    if (catMuted) return;
+    const ctx = ensureSfxContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const notes = [349.23, 293.66, 220];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + 0.08 + idx * 0.09;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.045 * catVolume, start);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.12);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.13);
+      });
+    } catch {
+      // Ignore AudioContext errors
+    }
   }, [ensureSfxContext]);
 
   // Passive IntersectionObserver ONLY in Free Scroll Mode
@@ -427,11 +804,14 @@ export default function PortfolioExperienceProvider({
   // Trigger interruptible graphic transition
   const runTransition = useCallback(
     (href: string, onMidpoint: () => void) => {
-      const meta = SECTION_META[href] ?? {
-        kind: 'paper-wipe',
+      const kindCode = SECTION_KIND_CODE[href] ?? {
+        kind: 'paper-wipe' as TransitionKind,
         code: '01',
-        label: 'SECTION',
       };
+      const localizedMap = portfolioConfig.ui.transitions;
+      const localizedLabel = localizedMap[href]
+        ? pickText(localizedMap[href], languageRef.current)
+        : 'SECTION';
 
       if (prefersReducedMotion) {
         clearTransitionTimers();
@@ -451,7 +831,13 @@ export default function PortfolioExperienceProvider({
       }
 
       const id = ++transitionIdRef.current;
-      setTransition({ id, href, ...meta });
+      setTransition({
+        id,
+        href,
+        kind: kindCode.kind,
+        code: kindCode.code,
+        label: localizedLabel,
+      });
 
       const jumpTimer = window.setTimeout(() => {
         if (transitionIdRef.current !== id) return;
@@ -474,7 +860,6 @@ export default function PortfolioExperienceProvider({
     ]
   );
 
-  // Return to Free Scroll Mode (Hero at top, all sections unlocked)
   const exitFocusedMode = useCallback(() => {
     const cleanUrl = window.location.pathname + window.location.search;
     if (focusedPageRef.current === null) {
@@ -499,7 +884,6 @@ export default function PortfolioExperienceProvider({
     });
   }, [prefersReducedMotion, runTransition]);
 
-  // Enter or switch Focused Page Mode when navbar links are clicked (or return on #top)
   const navigateToSection = useCallback(
     (href: string) => {
       if (!href.startsWith('#')) return;
@@ -512,7 +896,6 @@ export default function PortfolioExperienceProvider({
       const targetKey = HREF_TO_PAGE[href];
       if (!targetKey) return;
 
-      // Ignore redundant click if already viewing that Focused Page
       if (focusedPageRef.current === targetKey) {
         return;
       }
@@ -529,7 +912,7 @@ export default function PortfolioExperienceProvider({
     [exitFocusedMode, runTransition]
   );
 
-  // Escape exits Focused Page Mode (yields if a menu/dialog already consumed it)
+  // Escape exits Focused Page Mode (yields if menu/popover consumed it)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -541,7 +924,6 @@ export default function PortfolioExperienceProvider({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [exitFocusedMode]);
 
-  // Sync Browser Back / Forward with Free Scroll & Focused Page modes cleanly
   useEffect(() => {
     const syncWithLocation = () => {
       clearTransitionTimers();
@@ -573,17 +955,37 @@ export default function PortfolioExperienceProvider({
   return (
     <PortfolioExperienceContext.Provider
       value={{
+        language,
+        setLanguage,
+        toggleLanguage,
         mode,
         focusedPage,
-        isMuted,
-        toggleMute,
         activeSection,
         navigateToSection,
         exitFocusedMode,
+        uiMuted: audioPrefs.uiMuted,
+        uiVolume: audioPrefs.uiVolume,
+        setUiMuted,
+        setUiVolume,
+        toggleUiMute,
+        pianoMuted: audioPrefs.pianoMuted,
+        pianoVolume: audioPrefs.pianoVolume,
+        setPianoMuted,
+        setPianoVolume,
+        togglePianoMute,
+        catMuted: audioPrefs.catMuted,
+        catVolume: audioPrefs.catVolume,
+        setCatMuted,
+        setCatVolume,
+        toggleCatMute,
         playClick,
         playHover,
-        playJump,
-        playHit,
+        playZap,
+        playCatJump,
+        playCatLand,
+        playCatScore,
+        playCatHit,
+        playCatGameOver,
       }}
     >
       {children}
@@ -648,7 +1050,7 @@ export default function PortfolioExperienceProvider({
                   <SparkleBurst className="h-5 w-5 text-[#E63B2E]" />
                 </div>
                 <span className="font-mono-tabular text-[11px] text-[#8E8C86]">
-                  INDEXING CAPABILITIES
+                  INDEXING PRACTICE
                 </span>
               </motion.div>
             )}

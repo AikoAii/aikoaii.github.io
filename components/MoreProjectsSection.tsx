@@ -3,17 +3,20 @@
 import { useState } from 'react';
 import { ArrowUpRight, Plus, Minus } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { portfolioConfig } from '@/lib/portfolio-config';
+import { portfolioConfig, pickText } from '@/lib/portfolio-config';
 import ProjectMediaFrame from '@/components/ProjectMediaFrame';
 import { ChevronStreak, CutoutStamp } from '@/components/EditorialGfx';
+import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
 export default function MoreProjectsSection() {
-  const { moreProjects } = portfolioConfig;
+  const { moreProjects, ui } = portfolioConfig;
+  const { language, playClick, playHover } = usePortfolioExperience();
   const [expandedId, setExpandedId] = useState<string | null>(
     moreProjects.items[0]?.id ?? null
   );
 
   const toggleProject = (id: string) => {
+    playClick();
     setExpandedId((prev) => (prev === id ? null : id));
   };
 
@@ -27,20 +30,20 @@ export default function MoreProjectsSection() {
         <div className="mb-12 grid grid-cols-1 gap-6 border-b border-[#F4F1EA]/12 pb-6 md:mb-16 md:grid-cols-12 md:items-end">
           <div className="flex flex-wrap items-baseline gap-3 md:col-span-7">
             <h2 className="font-bitmap text-3xl tracking-tight text-[#F4F1EA] sm:text-4xl md:text-6xl">
-              {moreProjects.sectionTitle}
+              {pickText(moreProjects.sectionTitle, language)}
             </h2>
             <span
               aria-hidden="true"
               className="inline-block h-2.5 w-2.5 bg-[#E63B2E]"
             />
-            <CutoutStamp code="EXP" label="ARCHIVE" />
+            <CutoutStamp code="EXP" label={pickText(ui.workArchiveBadge, language)} />
           </div>
           <p className="text-sm leading-relaxed text-[#8E8C86] md:col-span-5">
-            {moreProjects.sectionIntro}
+            {pickText(moreProjects.sectionIntro, language)}
           </p>
         </div>
 
-        {/* Asymmetric Gallery (Scales cleanly as more items are added to config) */}
+        {/* Asymmetric Gallery */}
         <div className="grid grid-cols-1 items-start gap-x-12 gap-y-16 md:grid-cols-12">
           {moreProjects.items.map((project, idx) => {
             const isRightColumn = idx % 2 === 1;
@@ -81,12 +84,14 @@ export default function MoreProjectsSection() {
                   <button
                     type="button"
                     onClick={() => toggleProject(project.id)}
+                    onMouseEnter={playHover}
                     aria-expanded={isExpanded}
                     className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
                   >
                     <ProjectMediaFrame
                       title={project.title}
-                      slotLabel={project.slotLabel}
+                      slotLabel={pickText(project.slotLabel, language)}
+                      artworkKindLabel={pickText(project.artworkKindLabel, language)}
                       imageSrc={project.imageSrc}
                       aspectRatio={project.aspectRatio}
                       variant="dark"
@@ -99,7 +104,7 @@ export default function MoreProjectsSection() {
                           <span aria-hidden="true">·</span>
                           <span>{project.year}</span>
                           <span aria-hidden="true">·</span>
-                          <span>{project.discipline}</span>
+                          <span>{pickText(project.discipline, language)}</span>
                         </div>
                         <h3 className="mt-1.5 font-bitmap text-2xl tracking-tight text-[#F4F1EA] transition-colors duration-200 group-hover:text-[#E63B2E] md:text-3xl">
                           {project.title}
@@ -110,7 +115,11 @@ export default function MoreProjectsSection() {
                         aria-hidden="true"
                         className="mt-1 inline-flex shrink-0 items-center gap-1.5 border border-[#F4F1EA]/20 px-2.5 py-1.5 font-mono-tabular text-[11px] uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 group-hover:border-[#E63B2E] group-hover:text-[#E63B2E]"
                       >
-                        <span>{isExpanded ? 'Hide' : 'Details'}</span>
+                        <span>
+                          {isExpanded
+                            ? pickText(ui.hide, language)
+                            : pickText(ui.details, language)}
+                        </span>
                         {isExpanded ? (
                           <Minus className="h-3.5 w-3.5" />
                         ) : (
@@ -131,7 +140,7 @@ export default function MoreProjectsSection() {
                         className="overflow-hidden"
                       >
                         <div className="pt-4 text-sm leading-[1.7] text-[#C9C5BC]">
-                          <p>{project.summary}</p>
+                          <p>{pickText(project.summary, language)}</p>
                           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#F4F1EA]/10 pt-3 font-mono-tabular text-xs">
                             <div className="flex flex-wrap items-center gap-2 text-[#8E8C86]">
                               {project.stack.map((tech, tIdx) => (
@@ -156,7 +165,7 @@ export default function MoreProjectsSection() {
                                 rel="noreferrer"
                                 className="inline-flex items-center gap-1 text-[#E63B2E] hover:underline"
                               >
-                                <span>View Project</span>
+                                <span>{pickText(ui.viewProject, language)}</span>
                                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                               </a>
                             ) : project.repoUrl && project.repoUrl.trim().length > 0 ? (
@@ -166,12 +175,12 @@ export default function MoreProjectsSection() {
                                 rel="noreferrer"
                                 className="inline-flex items-center gap-1 text-[#E63B2E] hover:underline"
                               >
-                                <span>GitHub Repository</span>
+                                <span>{pickText(ui.githubRepo, language)}</span>
                                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                               </a>
                             ) : (
                               <span className="text-[#8E8C86]">
-                                {project.role}
+                                {pickText(project.role, language)}
                               </span>
                             )}
                           </div>
@@ -184,7 +193,7 @@ export default function MoreProjectsSection() {
             );
           })}
 
-          {/* Editorial Asymmetric Spec Column when only one archive entry exists */}
+          {/* Editorial Asymmetric Spec Column */}
           {moreProjects.items.length === 1 && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -195,29 +204,29 @@ export default function MoreProjectsSection() {
             >
               <div className="flex items-center justify-between">
                 <span className="font-mono-tabular text-xs tracking-wider text-[#E63B2E]">
-                  ARCHIVE · 01 ENTRY
+                  {pickText(ui.workArchiveBadge, language)} · 01
                 </span>
                 <ChevronStreak className="h-3.5 w-12 text-[#E63B2E]" />
               </div>
               <dl className="mt-5 space-y-4 font-mono-tabular text-xs">
                 <div className="flex items-baseline justify-between gap-4 border-b border-[#F4F1EA]/10 pb-3">
-                  <dt className="text-[#8E8C86]">FORMAT</dt>
-                  <dd className="text-[#F4F1EA]">2D TOP-DOWN SHOOTER</dd>
+                  <dt className="text-[#8E8C86]">{pickText(ui.workFormatLabel, language)}</dt>
+                  <dd className="text-[#F4F1EA]">{pickText(ui.workFormatValue, language)}</dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-4 border-b border-[#F4F1EA]/10 pb-3">
-                  <dt className="text-[#8E8C86]">PROTOTYPE RESOLUTION</dt>
+                  <dt className="text-[#8E8C86]">{pickText(ui.workResolutionLabel, language)}</dt>
                   <dd className="text-[#F4F1EA]">540 × 960 (9:16)</dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-4 border-b border-[#F4F1EA]/10 pb-3">
-                  <dt className="text-[#8E8C86]">FOCUS</dt>
+                  <dt className="text-[#8E8C86]">{pickText(ui.workFocusLabel, language)}</dt>
                   <dd className="text-right text-[#F4F1EA]">
-                    MOVEMENT · MECHANICS · GAME SYSTEMS
+                    {pickText(ui.workFocusValue, language)}
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-4 pb-1">
-                  <dt className="text-[#8E8C86]">EXTENSIBILITY</dt>
+                  <dt className="text-[#8E8C86]">{pickText(ui.workSourceLabel, language)}</dt>
                   <dd className="text-right text-[#8E8C86]">
-                    ADD ENTRIES VIA PORTFOLIO-CONFIG
+                    {pickText(ui.workSourceValue, language)}
                   </dd>
                 </div>
               </dl>

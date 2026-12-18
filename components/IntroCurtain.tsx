@@ -3,9 +3,13 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { SparkleBurst, ChevronStreak } from '@/components/EditorialGfx';
+import { portfolioConfig, pickText } from '@/lib/portfolio-config';
+import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
 export default function IntroCurtain() {
   const prefersReducedMotion = useReducedMotion();
+  const { language } = usePortfolioExperience();
+  const { identity, ui } = portfolioConfig;
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
@@ -39,19 +43,19 @@ export default function IntroCurtain() {
 
           <div className="flex items-center justify-between gap-4 border-y border-[#F4F1EA]/15 py-6">
             <span className="font-bitmap text-3xl tracking-wider text-[#F4F1EA] sm:text-5xl">
-              「AIKO」
+              「{identity.brandMark}」
             </span>
             <div className="flex items-center gap-3">
               <span className="hidden font-mono-tabular text-xs tracking-widest text-[#8E8C86] sm:inline">
-                CODE · FRAME · SOUND
+                {ui.introSubtitle}
               </span>
               <ChevronStreak className="h-4 w-14 text-[#E63B2E]" />
             </div>
           </div>
 
           <div className="flex items-center justify-between font-mono-tabular text-[10px] tracking-widest text-[#8E8C86]">
-            <span>ANNUR MUSTHOFA</span>
-            <span>OPENING PLATE</span>
+            <span>{identity.name}</span>
+            <span>{pickText(ui.introPlate, language)}</span>
           </div>
         </motion.div>
       )}

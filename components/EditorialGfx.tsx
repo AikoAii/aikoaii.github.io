@@ -89,7 +89,6 @@ export function OrbitSwoosh({ className = 'h-36 w-56 text-[#F4F1EA]' }: GfxProps
         strokeOpacity="0.18"
         strokeDasharray="4 4"
       />
-      {/* Vermilion orbital node */}
       <circle cx="212" cy="48" r="3.5" fill="#E63B2E" />
       <circle cx="28" cy="102" r="2.2" fill="currentColor" fillOpacity="0.55" />
     </svg>
@@ -182,6 +181,43 @@ export function DoodleCrossCluster({
           />
         </g>
       ))}
+    </svg>
+  );
+}
+
+/**
+ * Editorial laser ray / registration diagonal mark for visual accents
+ */
+export function EditorialSparkGrid({
+  className = 'h-14 w-28 text-[#F4F1EA]',
+}: GfxProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 112 56"
+      fill="none"
+      className={className}
+    >
+      <circle cx="14" cy="14" r="1.5" fill="currentColor" fillOpacity="0.4" />
+      <circle cx="28" cy="14" r="1.5" fill="currentColor" fillOpacity="0.4" />
+      <circle cx="42" cy="14" r="1.5" fill="#E63B2E" fillOpacity="0.85" />
+      <circle cx="14" cy="28" r="1.5" fill="currentColor" fillOpacity="0.4" />
+      <circle cx="28" cy="28" r="2.2" fill="#E63B2E" />
+      <circle cx="42" cy="28" r="1.5" fill="currentColor" fillOpacity="0.4" />
+      <path
+        d="M84 8 C84.5 18 89 22.5 99 23 C89 23.5 84.5 28 84 38 C83.5 28 79 23.5 69 23 C79 22.5 83.5 18 84 8 Z"
+        fill="#E63B2E"
+      />
+      <line
+        x1="56"
+        y1="44"
+        x2="106"
+        y2="44"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeDasharray="3 3"
+        strokeOpacity="0.4"
+      />
     </svg>
   );
 }

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Copy, Check, ArrowUpRight, ArrowLeft, Mail } from 'lucide-react';
 import { motion } from 'motion/react';
-import { portfolioConfig } from '@/lib/portfolio-config';
+import { portfolioConfig, pickText } from '@/lib/portfolio-config';
 import CatRunnerGame from '@/components/CatRunnerGame';
 import MagneticWrapper from '@/components/MagneticWrapper';
 import {
@@ -15,12 +15,13 @@ import {
 import { usePortfolioExperience } from '@/components/PortfolioExperienceProvider';
 
 export default function ContactFooter({ isFocused = false }: { isFocused?: boolean }) {
-  const { identity, contact } = portfolioConfig;
-  const { playClick, exitFocusedMode } = usePortfolioExperience();
+  const { identity, contact, ui } = portfolioConfig;
+  const { language, playClick, playHover, playZap, exitFocusedMode } =
+    usePortfolioExperience();
   const [copied, setCopied] = useState(false);
 
   const handleCopyEmail = async () => {
-    playClick();
+    playZap();
     try {
       await navigator.clipboard.writeText(identity.email);
       setCopied(true);
@@ -51,13 +52,11 @@ export default function ContactFooter({ isFocused = false }: { isFocused?: boole
           : 'min-h-screen pb-10 pt-20 md:pt-28'
       }`}
     >
-      {/* Subtle Top Vermilion Section Boundary Accent */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute left-0 top-0 h-[2px] w-24 bg-[#E63B2E]"
       />
 
-      {/* Subtle Experimental GFX Background Accents */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 hidden select-none lg:block"
@@ -74,11 +73,13 @@ export default function ContactFooter({ isFocused = false }: { isFocused?: boole
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#E63B2E]">06</span>
             <span aria-hidden="true">·</span>
-            <span className="text-[#F4F1EA]">CONTACT</span>
-            <CutoutStamp code="06" label="DIRECT INBOX" />
+            <span className="text-[#F4F1EA]">
+              {pickText(contact.sectionLabel, language)}
+            </span>
+            <CutoutStamp code="06" label={pickText(contact.stampLabel, language)} />
           </div>
-          <div className="flex items-center gap-3">
-            <span>{identity.availability}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span>{pickText(identity.availability, language)}</span>
             <span aria-hidden="true" className="text-[#E63B2E]">
               ·
             </span>
@@ -98,7 +99,7 @@ export default function ContactFooter({ isFocused = false }: { isFocused?: boole
               : 'gap-10 py-10 sm:py-14 lg:gap-12'
           }`}
         >
-          {/* Left: Dominant Contact Headline, Copy & Email Actions */}
+          {/* Left: Contact Headline, Copy & Email Actions */}
           <div className="min-w-0 lg:col-span-7">
             <h2
               id="contact-heading"
@@ -108,7 +109,7 @@ export default function ContactFooter({ isFocused = false }: { isFocused?: boole
                   : 'text-3xl sm:text-5xl md:text-6xl lg:text-7xl'
               }`}
             >
-              {contact.headline}
+              {pickText(contact.headline, language)}
             </h2>
 
             <p
@@ -116,16 +117,17 @@ export default function ContactFooter({ isFocused = false }: { isFocused?: boole
                 isFocused ? 'mt-4' : 'mt-6'
               }`}
             >
-              {contact.subtext}
+              {pickText(contact.subtext, language)}
             </p>
 
             {/* Direct Email Display */}
             <div className={`border-l-2 border-[#E63B2E] pl-4 ${isFocused ? 'mt-5' : 'mt-8'}`}>
               <span className="block font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
-                DIRECT INBOX
+                {pickText(contact.directInboxLabel, language)}
               </span>
               <a
                 href={`mailto:${identity.email}`}
+                onMouseEnter={playHover}
                 data-cursor-label="OPEN"
                 className="mt-1 inline-block break-all font-mono-tabular text-base text-[#F4F1EA] transition-colors hover:text-[#E63B2E] sm:text-xl"
               >
@@ -133,16 +135,16 @@ export default function ContactFooter({ isFocused = false }: { isFocused?: boole
               </a>
             </div>
 
-            {/* Magnetic Primary Email Actions: Send Email & Copy Email */}
+            {/* Magnetic Primary Email Actions */}
             <div className={`flex flex-wrap items-center gap-3.5 ${isFocused ? 'mt-5' : 'mt-7'}`}>
-              <MagneticWrapper>
+              <MagneticWrapper soundKind="zap">
                 <a
                   href={`mailto:${identity.email}`}
                   data-cursor-label="OPEN"
                   className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border border-[#E63B2E] bg-[#E63B2E] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#F4F1EA] hover:bg-[#F4F1EA] hover:text-[#0A0A0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
                 >
                   <Mail className="h-4 w-4" aria-hidden="true" />
-                  <span>Send Email</span>
+                  <span>{pickText(contact.sendEmailLabel, language)}</span>
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                 </a>
               </MagneticWrapper>
@@ -151,19 +153,19 @@ export default function ContactFooter({ isFocused = false }: { isFocused?: boole
                 <button
                   type="button"
                   onClick={handleCopyEmail}
-                  aria-label="Copy email address"
+                  aria-label={pickText(contact.copyEmailLabel, language)}
                   data-cursor-label="COPY"
                   className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border border-[#F4F1EA]/25 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#F4F1EA] transition-colors duration-200 hover:border-[#E63B2E] hover:text-[#E63B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63B2E]"
                 >
                   {copied ? (
                     <>
                       <Check className="h-4 w-4 text-[#E63B2E]" aria-hidden="true" />
-                      <span>Email Copied</span>
+                      <span>{pickText(contact.emailCopiedLabel, language)}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="h-4 w-4" aria-hidden="true" />
-                      <span>Copy Email</span>
+                      <span>{pickText(contact.copyEmailLabel, language)}</span>
                     </>
                   )}
                 </button>
@@ -173,7 +175,7 @@ export default function ContactFooter({ isFocused = false }: { isFocused?: boole
             {/* Social Links Strip */}
             <div className={`border-t border-[#F4F1EA]/12 pt-4 ${isFocused ? 'mt-6' : 'mt-10 pt-5'}`}>
               <span className="mb-2.5 block font-mono-tabular text-[11px] tracking-wider text-[#8E8C86]">
-                ELSEWHERE
+                {pickText(contact.elsewhereLabel, language)}
               </span>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono-tabular text-xs">
                 {identity.socials.map((social) => (
@@ -182,6 +184,8 @@ export default function ContactFooter({ isFocused = false }: { isFocused?: boole
                     href={social.href}
                     target="_blank"
                     rel="noreferrer"
+                    onMouseEnter={playHover}
+                    onClick={playClick}
                     data-cursor-label="OPEN"
                     className="inline-flex min-h-[36px] items-center gap-1 text-[#C9C5BC] transition-colors duration-200 hover:text-[#E63B2E]"
                   >
@@ -225,12 +229,13 @@ export default function ContactFooter({ isFocused = false }: { isFocused?: boole
                 className="inline-flex items-center gap-1.5 text-[11px] text-[#8E8C86] transition-colors hover:text-[#E63B2E]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>ESC · FREE SCROLL</span>
+                <span>{pickText(ui.freeScrollShort, language)}</span>
               </button>
             )}
             <SparkleBurst className="h-3 w-3 text-[#E63B2E]" />
             <span className="text-[11px] tracking-wider text-[#8E8C86]/85">
-              {portfolioConfig.navigation.brandLabel} · END OF ISSUE
+              {portfolioConfig.navigation.brandLabel} ·{' '}
+              {pickText(contact.endOfIssueLabel, language)}
             </span>
           </div>
         </footer>
